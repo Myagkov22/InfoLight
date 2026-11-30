@@ -95,7 +95,7 @@ public final class Notif {
     }
 
     public static void show(Context c, int id, String ch, String title, String text, boolean alarm) {
-        String key = id == ID_ALERT ? "n_alert" : id == ID_POWER ? "n_outage" : id == ID_SCHED ? "n_sched" : id == 5 ? "n_eco" : null;
+        String key = id == ID_ALERT ? "n_alert" : id == ID_POWER ? "n_outage" : id == ID_SCHED ? "n_sched" : null;
         if (key != null && !Data.opt(c, key)) return;
         Notification.Builder b = builder(c, ch)
                 .setSmallIcon(alarm ? android.R.drawable.stat_sys_warning : android.R.drawable.ic_lock_idle_low_battery)

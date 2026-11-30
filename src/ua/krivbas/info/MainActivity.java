@@ -44,15 +44,15 @@ public class MainActivity extends Activity {
 
     // плитки
     private LinearLayout tAlert;
-    private TextView tAlertBig, tAlertSub, tPowerBig, tPowerSub, tWeatherBig, tWeatherSub, tEcoBig, tEcoSub, tvErr, tvTomorrowLbl;
+    private TextView tAlertBig, tAlertSub, tPowerBig, tPowerSub, tvErr, tvTomorrowLbl;
     private ImageView ivToday, ivTomorrow;
     // підсумки розділів
-    private TextView sWidgets, sNotif, sPower, sAlert, sWeather, sEco, sBg, sLook;
+    private TextView sWidgets, sNotif, sPower, sAlert, sBg, sLook;
     private LinearLayout bWidgets;
     // поля
     private FrameLayout pvFull, pvStrip, pvCompact, pvMini;
-    private EditText etToken, etEfAccess, etEfSecret, etEfSn;
-    private Spinner spGroup, spOblast, spRaion, spRegion, spCity;
+    private EditText etToken;
+    private Spinner spGroup, spOblast, spRaion, spRegion;
     private TextView tvAlertMode, tvBattery;
     private String lastGroups = null, lastRegions = null;
     private List<String[]> regionItems = new ArrayList<String[]>();
@@ -102,15 +102,6 @@ public class MainActivity extends Activity {
         LinearLayout tp = tile(r1);
         tPowerBig = tv("…", 20, true, cText); tp.addView(tPowerBig);
         tPowerSub = tv("", 12, false, cSub); tp.addView(tPowerSub);
-        LinearLayout r2 = row(l);
-        LinearLayout tw = tile(r2);
-        tWeatherBig = tv("…", 20, true, cText); tw.addView(tWeatherBig);
-        tWeatherSub = tv("", 12, false, cSub); tw.addView(tWeatherSub);
-        LinearLayout te = tile(r2);
-        tEcoBig = tv("🔋 —", 20, true, cText); te.addView(tEcoBig);
-        tEcoSub = tv("", 12, false, cSub); te.addView(tEcoSub);
-        te.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (!Eco.enabled(MainActivity.this)) openOnly(5); }});
-
         // ---------- Графік ----------
         LinearLayout gc = card(l);
         gc.addView(tv("Сьогодні", 12, false, cSub));
@@ -148,8 +139,6 @@ public class MainActivity extends Activity {
         sw(bWidgets, "show_power", "Світло", true);
         sw(bWidgets, "show_bar", "Смуга графіка", true);
         sw(bWidgets, "show_tomorrow", "Окрема смуга «завтра» (4×2, режим «Доба»)", true);
-        sw(bWidgets, "show_weather", "Погода", true);
-        sw(bWidgets, "show_eco", "EcoFlow", true);
         sw(bWidgets, "show_updated", "Час оновлення", true);
         sub(bWidgets, "Превʼю");
         pvFull = preview(bWidgets, "Повний 4×2", -1, 160);
@@ -162,7 +151,6 @@ public class MainActivity extends Activity {
         sw(n, "n_alert", "Тривога і відбій", false);
         sw(n, "n_outage", "За 30 хв до відключення", false);
         sw(n, "n_sched", "Зміна графіка", false);
-        sw(n, "n_eco", "Низький заряд EcoFlow", false);
         LinearLayout nr = row(n);
         nr.addView(btn("Звук тривоги", new View.OnClickListener() { public void onClick(View v) { openAlertChannel(); }}), weight());
         nr.addView(btn("Тест", new View.OnClickListener() { public void onClick(View v) {
@@ -243,43 +231,6 @@ public class MainActivity extends Activity {
         }}), weight());
         ar.addView(btn("Отримати", new View.OnClickListener() { public void onClick(View v) { open("https://tally.so/r/nGYpkO"); }}), weight());
 
-        // 4 Погода
-        LinearLayout wt = section(l, "🌤", "Погода"); sWeather = lastSummary;
-        sub(wt, "Місто");
-        spCity = new Spinner(this);
-        List<String> cities = new ArrayList<String>();
-        for (String[] x : Data.CITIES) cities.add(x[0]);
-        spCity.setAdapter(adapter(cities));
-        spCity.setSelection(Math.max(0, cities.indexOf(Data.city(this)[0])));
-        spCity.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            public void onItemSelected(AdapterView<?> av, View v, int pos, long id) {
-                if (loading) return;
-                String c2 = String.valueOf(av.getItemAtPosition(pos));
-                if (c2.equals(Data.city(MainActivity.this)[0])) return;
-                cfg.edit().putString("w_city", c2).apply();
-                Data.st(MainActivity.this).edit().putLong("w_updated", 0).apply();
-                MonitorService.start(MainActivity.this, true);
-            }
-            public void onNothingSelected(AdapterView<?> av) { }
-        });
-        wt.addView(spCity);
-
-        // 5 EcoFlow
-        LinearLayout e = section(l, "🔋", "EcoFlow"); sEco = lastSummary;
-        e.addView(hint("Ключі: developer-eu.ecoflow.com → IoT Background"));
-        etEfAccess = field("Access Key", cfg.getString("ef_access", "")); e.addView(etEfAccess);
-        etEfSecret = field("Secret Key", cfg.getString("ef_secret", "")); e.addView(etEfSecret);
-        etEfSn = field("Серійний номер (необовʼязково)", cfg.getString("ef_sn", "")); e.addView(etEfSn);
-        LinearLayout er = row(e);
-        er.addView(btn("Зберегти", new View.OnClickListener() { public void onClick(View v) {
-            cfg.edit().putString("ef_access", etEfAccess.getText().toString().trim())
-                    .putString("ef_secret", etEfSecret.getText().toString().trim())
-                    .putString("ef_sn", etEfSn.getText().toString().trim()).apply();
-            Data.st(MainActivity.this).edit().putLong("ef_updated", 0).putString("ef_err", "").apply();
-            MonitorService.start(MainActivity.this, true); toast("Збережено");
-        }}), weight());
-        er.addView(btn("Отримати", new View.OnClickListener() { public void onClick(View v) { open("https://developer-eu.ecoflow.com/"); }}), weight());
-
         // 6 Фон
         LinearLayout f = section(l, "⚙️", "Робота у фоні"); sBg = lastSummary;
         Switch rt = sw(f, "realtime", "Тривоги без затримок", false);
@@ -299,7 +250,7 @@ public class MainActivity extends Activity {
         chips(lk, new String[]{"Темна", "AMOLED", "Світла"}, new String[]{"dark", "amoled", "light"}, "app_theme", "dark",
                 new Runnable() { public void run() { recreate(); }});
 
-        TextView foot = tv("alerts.in.ua · ubilling · svitlo.live · open-meteo · EcoFlow", 11, false, cSub);
+        TextView foot = tv("alerts.in.ua · ubilling · svitlo.live", 11, false, cSub);
         foot.setGravity(Gravity.CENTER);
         foot.setPadding(0, 18 * dp, 0, 0);
         l.addView(foot);
@@ -369,22 +320,6 @@ public class MainActivity extends Activity {
         tPowerBig.setText(Data.powerShort(this));
         String g = Data.group(this);
         tPowerSub.setText((g.length() > 0 ? "черга " + g : "черга —") + (pw.offHoursToday > 0 ? " · без світла " + MainActivity.fmtH(pw.offHoursToday) : ""));
-        // Погода
-        if (st.getLong("w_updated", 0) > 0) {
-            int code = st.getInt("w_code", 0);
-            tWeatherBig.setText(Data.wIcon(code) + " " + Data.t(st.getFloat("w_t", 0)));
-            tWeatherSub.setText(Data.t(st.getFloat("w_min", 0)) + "…" + Data.t(st.getFloat("w_max", 0)) + " · 💨" + Math.round(st.getFloat("w_wind", 0))
-                    + " · завтра " + Data.t(st.getFloat("w_max2", 0)));
-        }
-        // EcoFlow
-        if (!Eco.enabled(this)) { tEcoBig.setText("🔋 —"); tEcoSub.setText("додати ключі"); }
-        else {
-            float soc = st.getFloat("ef_soc", Float.NaN);
-            tEcoBig.setText(Float.isNaN(soc) || st.getLong("ef_updated", 0) == 0 ? "🔋 …" : "🔋 " + Math.round(soc) + "%");
-            String line = Eco.line(this);
-            String rest = line == null ? "" : line.replaceFirst("^🔋 [^·]*·? ?", "");
-            tEcoSub.setText(rest);
-        }
         // Графік
         int w = Math.max(480, getResources().getDisplayMetrics().widthPixels - 56 * dp);
         ivToday.setImageBitmap(Data.bar(InfoWidget.currentDaySlots(this), true, w, (int) (34 * dp), lightApp, (int) (11 * dp)));
@@ -396,10 +331,9 @@ public class MainActivity extends Activity {
         if (tmOk) ivTomorrow.setImageBitmap(Data.bar(tm, false, w, (int) (34 * dp), lightApp, (int) (11 * dp)));
         // Помилки
         StringBuilder err = new StringBuilder();
-        String ae = st.getString("alert_err", ""), se = st.getString("sched_err", ""), fe = st.getString("ef_err", "");
+        String ae = st.getString("alert_err", ""), se = st.getString("sched_err", "");
         if (ae.length() > 0) err.append("⚠ Тривога: ").append(ae).append('\n');
         if (se.length() > 0) err.append("⚠ Графік: ").append(se).append('\n');
-        if (fe.length() > 0 && Eco.enabled(this)) err.append("⚠ EcoFlow: ").append(fe).append('\n');
         tvErr.setText(err.toString().trim());
         tvErr.setVisibility(err.length() > 0 ? View.VISIBLE : View.GONE);
 
@@ -412,16 +346,14 @@ public class MainActivity extends Activity {
     void refreshSummaries() {
         SharedPreferences c = Data.cfg(this);
         int shown = 0;
-        for (String k : new String[]{"show_alert", "show_power", "show_bar", "show_tomorrow", "show_weather", "show_eco", "show_updated"}) if (c.getBoolean(k, true)) shown++;
-        sWidgets.setText(W_THEME_N[Math.max(0, idx(W_THEMES, Data.theme(this)))] + " · " + shown + " з 7");
+        for (String k : new String[]{"show_alert", "show_power", "show_bar", "show_tomorrow", "show_updated"}) if (c.getBoolean(k, true)) shown++;
+        sWidgets.setText(W_THEME_N[Math.max(0, idx(W_THEMES, Data.theme(this)))] + " · " + shown + " з 5");
         int on = 0;
-        for (String k : new String[]{"n_alert", "n_outage", "n_sched", "n_eco"}) if (c.getBoolean(k, true)) on++;
-        sNotif.setText(on + " з 4 увімкнено");
+        for (String k : new String[]{"n_alert", "n_outage", "n_sched"}) if (c.getBoolean(k, true)) on++;
+        sNotif.setText(on + " з 3 увімкнено");
         sPower.setText(Data.regionName(this) + " · " + (Data.group(this).length() > 0 ? Data.group(this) : "—"));
         boolean tok = Data.token(this).length() > 0;
         sAlert.setText(Data.alertWhere(this, true) + (tok ? "" : " · без токена"));
-        sWeather.setText(Data.city(this)[0]);
-        sEco.setText(Eco.enabled(this) ? "підключено" : "не налаштовано");
         boolean ib = ignoringBattery();
         sBg.setText((ib ? "✅" : "⚠") + (c.getBoolean("realtime", true) ? " без затримок" : " економно"));
         String at = c.getString("app_theme", "dark");

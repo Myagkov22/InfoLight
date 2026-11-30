@@ -30,22 +30,4 @@
         android:maxLines="1"
         android:text="" />
 
-    <TextView android:id="@+id/tv_eco"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:textColor="#FFFFFF"
-        android:textSize="14sp"
-        android:maxLines="1"
-        android:text="" />
-
-    <TextView android:id="@+id/tv_weather"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:gravity="center"
-        android:textColor="#FFFFFF"
-        android:textSize="16sp"
-        android:maxLines="1"
-        android:text="" />
 </LinearLayout>

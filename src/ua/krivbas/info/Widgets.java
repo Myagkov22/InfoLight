@@ -73,27 +73,19 @@ public final class Widgets {
         RemoteViews v = new RemoteViews(c.getPackageName(), layout);
         v.setInt(R.id.root, "setBackgroundResource", bgRes(theme));
 
-        boolean sA = Data.opt(c, "show_alert"), sP = Data.opt(c, "show_power"),
-                sW = Data.opt(c, "show_weather"), sE = Data.opt(c, "show_eco") && Eco.enabled(c);
+        boolean sA = Data.opt(c, "show_alert"), sP = Data.opt(c, "show_power");
 
         vis(v, R.id.tv_alert, sA);
         v.setInt(R.id.tv_alert, "setBackgroundResource", Data.alertBg(c));
         vis(v, R.id.tv_power, sP);
         v.setTextColor(R.id.tv_power, fg);
-        vis(v, R.id.tv_weather, sW);
-        v.setTextColor(R.id.tv_weather, fg);
-        vis(v, R.id.tv_eco, sE);
-        v.setTextColor(R.id.tv_eco, fg);
 
         if (kind == FULL) {
             v.setTextViewText(R.id.tv_alert, Data.alertLine(c));
             v.setTextViewText(R.id.tv_power, Data.powerLine(c));
-            v.setTextViewText(R.id.tv_weather, Data.weatherLine(c));
-            String eco = Eco.line(c);
-            v.setTextViewText(R.id.tv_eco, eco == null ? "" : eco);
             boolean sB = sP && Data.opt(c, "show_bar");
             String tm = sB && Data.opt(c, "show_tomorrow") && !Data.rollingActive(c) ? Data.tomorrowSlots(c) : null;
-            setBar(c, v, sB, light, opts, true, fullBar(c, opts, light, sA, sW, sE, Data.opt(c, "show_updated"), tm != null));
+            setBar(c, v, sB, light, opts, true, fullBar(c, opts, light, sA, Data.opt(c, "show_updated"), tm != null));
             vis(v, R.id.tv_tm_label, tm != null);
             vis(v, R.id.iv_bar_tm, tm != null);
             if (tm != null) {
@@ -108,17 +100,11 @@ public final class Widgets {
             String ps = Data.powerShort(c);
             String g = Data.group(c);
             v.setTextViewText(R.id.tv_power, ps + (g.length() > 0 ? " · гр. " + g : ""));
-            v.setTextViewText(R.id.tv_weather, Data.weatherShort(c));
-            String eco = Eco.shortLine(c);
-            v.setTextViewText(R.id.tv_eco, eco == null ? "" : eco);
             boolean sB = sP && Data.opt(c, "show_bar");
             setBar(c, v, sB, light, opts, false, "fill".equals(Data.barSize(c)) ? stripBar(c, opts, light) : null);
         } else {
             v.setTextViewText(R.id.tv_alert, Data.alertShort(c));
             v.setTextViewText(R.id.tv_power, Data.powerShort(c));
-            v.setTextViewText(R.id.tv_weather, Data.weatherShort(c));
-            String eco = Eco.shortLine(c);
-            v.setTextViewText(R.id.tv_eco, eco == null ? "" : eco);
         }
 
         Intent open = new Intent(c, MainActivity.class);
@@ -130,7 +116,7 @@ public final class Widgets {
 
     /** Розраховує розмір смуги так, щоб вона заповнила вільне місце віджета без спотворень. */
     static android.graphics.Bitmap fullBar(Context c, android.os.Bundle o, boolean light,
-                                           boolean sA, boolean sW, boolean sE, boolean sU, boolean sT) {
+                                           boolean sA, boolean sU, boolean sT) {
         float d = c.getResources().getDisplayMetrics().density;
         int wDp = 300, hDp = 150;
         if (o != null) {
@@ -141,8 +127,6 @@ public final class Widgets {
         }
         int used = 20 + 22 + 6;                // відступи + рядок світла
         if (sA) used += 26;
-        if (sW) used += 22;
-        if (sE) used += 20;
         if (sU) used += 14;
         if (sT) used += 27;                   // «завтра» + тонка смуга
         int barDp = Math.max(26, Math.min(160, hDp - used - 6));

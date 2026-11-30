@@ -54,24 +54,6 @@ public final class Data {
         String n = byRaion ? aRaion(c) : aOblast(c);
         return shortForm ? shortName(n) : n;
     }
-    public static final String[][] CITIES = {
-        {"Кривий Ріг", "47.9105", "33.3918"}, {"Київ", "50.4501", "30.5234"}, {"Дніпро", "48.4647", "35.0462"},
-        {"Харків", "49.9935", "36.2304"}, {"Одеса", "46.4825", "30.7233"}, {"Львів", "49.8397", "24.0297"},
-        {"Запоріжжя", "47.8388", "35.1396"}, {"Полтава", "49.5883", "34.5514"}, {"Кременчук", "49.0659", "33.4102"},
-        {"Черкаси", "49.4444", "32.0598"}, {"Чернігів", "51.4982", "31.2893"}, {"Житомир", "50.2547", "28.6587"},
-        {"Вінниця", "49.2331", "28.4682"}, {"Хмельницький", "49.4229", "26.9871"}, {"Тернопіль", "49.5535", "25.5948"},
-        {"Рівне", "50.6199", "26.2516"}, {"Луцьк", "50.7472", "25.3254"}, {"Ужгород", "48.6208", "22.2879"},
-        {"Івано-Франківськ", "48.9226", "24.7111"}, {"Чернівці", "48.2915", "25.9403"}, {"Кропивницький", "48.5079", "32.2623"},
-        {"Миколаїв", "46.9750", "31.9946"}, {"Херсон", "46.6354", "32.6169"}, {"Суми", "50.9077", "34.7981"},
-        {"Кам'янське", "48.5079", "34.6132"}, {"Нікополь", "47.5712", "34.3964"}, {"Павлоград", "48.5350", "35.8700"},
-        {"Біла Церква", "49.7968", "30.1311"}, {"Бровари", "50.5110", "30.7909"}, {"Ірпінь", "50.5218", "30.2506"}
-    };
-
-    public static String[] city(Context c) {
-        String n = cfg(c).getString("w_city", "Кривий Ріг");
-        for (String[] x : CITIES) if (x[0].equals(n)) return x;
-        return CITIES[0];
-    }
 
     static final String URL_SCHEDULE = "https://dtek-api.svitlo-proxy.workers.dev/";
     static final String URL_UBILLING = "https://ubilling.net.ua/aerialalerts/";
@@ -287,61 +269,6 @@ public final class Data {
 
     static String pad() { StringBuilder s = new StringBuilder(); for (int i = 0; i < 48; i++) s.append('0'); return s.toString(); }
 
-    // ---------------- ПОГОДА ----------------
-    public static void fetchWeather(Context c) throws Exception {
-        String[] ct = city(c);
-        String url = "https://api.open-meteo.com/v1/forecast?latitude=" + ct[1] + "&longitude=" + ct[2]
-                + "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m"
-                + "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code"
-                + "&timezone=Europe%2FKyiv&forecast_days=2&wind_speed_unit=ms";
-        JSONObject j = new JSONObject(get(url));
-        JSONObject cur = j.getJSONObject("current");
-        JSONObject d = j.getJSONObject("daily");
-        st(c).edit()
-            .putFloat("w_t", (float) cur.optDouble("temperature_2m"))
-            .putFloat("w_feel", (float) cur.optDouble("apparent_temperature"))
-            .putInt("w_code", cur.optInt("weather_code"))
-            .putFloat("w_wind", (float) cur.optDouble("wind_speed_10m"))
-            .putFloat("w_min", (float) d.getJSONArray("temperature_2m_min").optDouble(0))
-            .putFloat("w_max", (float) d.getJSONArray("temperature_2m_max").optDouble(0))
-            .putInt("w_pp", d.getJSONArray("precipitation_probability_max").optInt(0))
-            .putFloat("w_min2", (float) d.getJSONArray("temperature_2m_min").optDouble(1))
-            .putFloat("w_max2", (float) d.getJSONArray("temperature_2m_max").optDouble(1))
-            .putInt("w_code2", d.getJSONArray("weather_code").optInt(1))
-            .putInt("w_pp2", d.getJSONArray("precipitation_probability_max").optInt(1))
-            .putLong("w_updated", System.currentTimeMillis())
-            .apply();
-    }
-
-    public static String wIcon(int code) {
-        if (code == 0) return "☀️";
-        if (code <= 2) return "🌤";
-        if (code == 3) return "☁️";
-        if (code == 45 || code == 48) return "🌫";
-        if (code >= 51 && code <= 67) return "🌧";
-        if (code >= 71 && code <= 77) return "🌨";
-        if (code >= 80 && code <= 82) return "🌦";
-        if (code == 85 || code == 86) return "🌨";
-        if (code >= 95) return "⛈";
-        return "🌡";
-    }
-
-    public static String wText(int code) {
-        if (code == 0) return "ясно";
-        if (code <= 2) return "мінлива хмарність";
-        if (code == 3) return "хмарно";
-        if (code == 45 || code == 48) return "туман";
-        if (code >= 51 && code <= 57) return "мряка";
-        if (code >= 61 && code <= 67) return "дощ";
-        if (code >= 71 && code <= 77) return "сніг";
-        if (code >= 80 && code <= 82) return "зливи";
-        if (code == 85 || code == 86) return "снігопад";
-        if (code >= 95) return "гроза";
-        return "";
-    }
-
-    public static String t(float v) { int r = Math.round(v); return (r > 0 ? "+" : "") + r + "°"; }
-
     // ---------------- ТЕКСТИ ----------------
     public static String hm(long ms) { return new SimpleDateFormat("HH:mm", Locale.US).format(ms); }
 
@@ -374,14 +301,6 @@ public final class Data {
         if (w.now == '2') return "🕯 Немає світла · " + (w.nextChangeAt > 0 ? "увімкнення " + when(c, w.nextChangeAt) : "до кінця доби") + " · " + g + em;
         if (p.getLong("sched_updated", 0) == 0) return "Світло: завантаження… · " + g;
         return "⚡ Графіка на зараз немає · " + g + em;
-    }
-
-    public static String weatherLine(Context c) {
-        SharedPreferences p = st(c);
-        if (p.getLong("w_updated", 0) == 0) return "Погода: завантаження…";
-        int code = p.getInt("w_code", 0);
-        return wIcon(code) + " " + t(p.getFloat("w_t", 0)) + " (" + t(p.getFloat("w_min", 0)) + "…" + t(p.getFloat("w_max", 0))
-                + ") " + wText(code) + " · 💨" + Math.round(p.getFloat("w_wind", 0)) + " м/с · ☔" + p.getInt("w_pp", 0) + "%";
     }
 
     public static String updatedLine(Context c) {
@@ -502,9 +421,4 @@ public final class Data {
         return "⚡ —";
     }
 
-    public static String weatherShort(Context c) {
-        SharedPreferences p = st(c);
-        if (p.getLong("w_updated", 0) == 0) return "🌡 …";
-        return wIcon(p.getInt("w_code", 0)) + " " + t(p.getFloat("w_t", 0));
-    }
 }

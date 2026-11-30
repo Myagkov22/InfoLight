@@ -17,13 +17,11 @@ public class MonitorService extends Service {
     static final long ALERT_TOKEN_MS = 30000;       // з токеном alerts.in.ua
     static final long ALERT_FREE_MS = 60000;        // без токена (ubilling, рівень області)
     static final long SCHED_MS = 10 * 60000;
-    static final long WEATHER_MS = 30 * 60000;
 
     private HandlerThread thread;
     private Handler h;
     private PowerManager.WakeLock wl;
-    private long lastAlert, lastSched, lastWeather, lastEco;
-    static final long ECO_MS = 2 * 60000;
+    private long lastAlert, lastSched;
     private volatile boolean force;
 
     public static void start(Context c, boolean refresh) {
@@ -145,38 +143,6 @@ public class MonitorService extends Service {
             } catch (Exception ex) {
                 lastSched = now - SCHED_MS + 60000; // повтор через хвилину
                 st.edit().putString("sched_err", String.valueOf(ex.getMessage())).apply();
-            }
-        }
-
-        // --- Погода ---
-        if (f || now - lastWeather >= WEATHER_MS) {
-            try {
-                Data.fetchWeather(this);
-                lastWeather = now;
-            } catch (Exception ex) {
-                lastWeather = now - WEATHER_MS + 5 * 60000;
-            }
-        }
-
-        // --- EcoFlow ---
-        if (Eco.enabled(this) && (f || now - lastEco >= ECO_MS)) {
-            lastEco = now;
-            try {
-                Eco.fetch(this);
-                float soc = st.getFloat("ef_soc", Float.NaN);
-                if (!Float.isNaN(soc)) {
-                    int lvl = soc <= 10 ? 10 : soc <= 20 ? 20 : 0;
-                    int warned = st.getInt("ef_warned", 0);
-                    if (lvl > 0 && (warned == 0 || lvl < warned)) {
-                        st.edit().putInt("ef_warned", lvl).apply();
-                        Notif.show(this, 5, Notif.CH_POWER, "🪫 EcoFlow: заряд " + Math.round(soc) + "%",
-                                Eco.line(this), false);
-                    } else if (soc >= 30 && warned != 0) {
-                        st.edit().putInt("ef_warned", 0).apply();
-                    }
-                }
-            } catch (Exception ex) {
-                st.edit().putString("ef_err", String.valueOf(ex.getMessage())).apply();
             }
         }
 

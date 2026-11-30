@@ -62,24 +62,6 @@
         android:scaleType="fitXY"
         android:visibility="gone" />
 
-    <TextView android:id="@+id/tv_weather"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:textColor="#FFFFFF"
-        android:textSize="13sp"
-        android:maxLines="1"
-        android:text="Погода: завантаження…" />
-
-    <TextView android:id="@+id/tv_eco"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:textColor="#FFFFFF"
-        android:textSize="13sp"
-        android:maxLines="1"
-        android:visibility="gone"
-        android:text="" />
 
     <TextView android:id="@+id/tv_updated"
         android:layout_width="match_parent"
