@@ -371,6 +371,11 @@ public final class Data {
         return drawSlots(slots, start, markNow, w, h, light, labelPx, null);
     }
 
+    /** Підписувати на смузі лише час увімкнення/вимкнення (інакше — кожні 3 години). */
+    public static volatile boolean labelSwitches = true;
+
+    public static void loadLabelMode(Context c) { labelSwitches = !"hours".equals(cfg(c).getString("bar_labels", "switch")); }
+
     /** cols — {світло є, нема, невідомо, підписи, «зараз»} або null для стандартних кольорів. */
     public static Bitmap drawSlots(String slots, long start, boolean markNow, int w, int h, boolean light, int labelPx, int[] cols) {
         w = Math.max(48, w);
@@ -394,6 +399,7 @@ public final class Data {
         p.setTextSize(Math.max(1, labelPx) * 0.85f);
         p.setTextAlign(Paint.Align.CENTER);
         Calendar t = Calendar.getInstance();
+        boolean sw = labelSwitches && slots != null && slots.length() == 48;
         for (int i = 0; i <= 48; i++) {
             t.setTimeInMillis(start + i * 1800000L);
             int hr = t.get(Calendar.HOUR_OF_DAY), mi = t.get(Calendar.MINUTE);
@@ -404,10 +410,29 @@ public final class Data {
                 p.setColor(txt);
                 cv.drawRect(x - 1f, -2, x + 1f, barH, p);
             }
-            if (labelPx > 0 && hr % 3 == 0) {
+            if (!sw && labelPx > 0 && hr % 3 == 0) {
                 p.setColor(midnightMark ? acc : txt);
                 float tx = Math.min(Math.max(x, labelPx * 0.6f), w - labelPx * 0.6f);
                 cv.drawText(midnightMark ? "0" : String.valueOf(hr == 0 && i == 48 ? 24 : hr), tx, h - 2, p);
+            }
+        }
+        // Підписи лише там, де світло вмикають або вимикають (16, 16:30 …), без накладань.
+        if (sw && labelPx > 0) {
+            float lastRight = -1000;
+            p.setColor(txt);
+            for (int i = 1; i < 48; i++) {
+                char a = slots.charAt(i - 1), b = slots.charAt(i);
+                if (a == b || a == '0' || b == '0') continue;
+                t.setTimeInMillis(start + i * 1800000L);
+                int hr = t.get(Calendar.HOUR_OF_DAY), mi = t.get(Calendar.MINUTE);
+                String lab = mi == 0 ? String.valueOf(hr) : hr + ":" + (mi < 10 ? "0" : "") + mi;
+                float tw = p.measureText(lab);
+                float x = i * cw;
+                float tx = Math.min(Math.max(x, tw / 2f + 1), w - tw / 2f - 1);
+                if (tx - tw / 2f < lastRight + labelPx * 0.4f) continue;
+                cv.drawRect(x - 0.75f, barH, x + 0.75f, barH + Math.max(2, labelPx * 0.2f), p);
+                cv.drawText(lab, tx, h - 2, p);
+                lastRight = tx + tw / 2f;
             }
         }
         if (markNow) {

@@ -63,6 +63,7 @@ public final class Widgets {
 
     /** Будує RemoteViews; використовується і для віджетів, і для превʼю в налаштуваннях. */
     public static RemoteViews build(Context c, int kind, android.os.Bundle opts) {
+        Data.loadLabelMode(c);
         String theme = Data.theme(c);
         boolean pixel = "pixel".equals(theme);
         Pal.W pw = pixel ? Pal.widget(c) : null;

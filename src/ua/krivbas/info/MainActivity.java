@@ -130,6 +130,9 @@ public class MainActivity extends Activity {
         chips(bWidgets, new String[]{"Ковзна −2…+22 год", "Доба 0–24"}, new String[]{"roll", "day"}, "bar_mode", "roll",
                 new Runnable() { public void run() { applyWidgets(); }});
         bWidgets.addView(hint("Ковзна: щойно зʼявляється графік на завтра, смуга зсувається — 2 год до зараз і 22 год уперед."));
+        sub(bWidgets, "Підписи під смугою");
+        chips(bWidgets, new String[]{"Час увімк./вимк.", "Кожні 3 год"}, new String[]{"switch", "hours"}, "bar_labels", "switch",
+                new Runnable() { public void run() { Data.loadLabelMode(MainActivity.this); applyWidgets(); }});
         sub(bWidgets, "Товщина смуги у віджеті 4×1");
         chips(bWidgets, new String[]{"Тонка", "Середня", "На все місце"}, new String[]{"thin", "mid", "fill"}, "bar_size", "mid",
                 new Runnable() { public void run() { applyWidgets(); }});
@@ -325,6 +328,7 @@ public class MainActivity extends Activity {
     }
 
     void render() {
+        Data.loadLabelMode(this);
         SharedPreferences st = Data.st(this);
         // Тривога
         String as = st.getString("alert", "?");
