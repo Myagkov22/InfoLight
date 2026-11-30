@@ -237,6 +237,8 @@ public class MainActivity extends Activity {
         chips(f, new String[]{"Економний", "Звичайний", "Швидкий"}, new String[]{"eco", "normal", "fast"}, "upd_mode", "eco",
                 new Runnable() { public void run() { MonitorService.start(MainActivity.this, true); refreshSummaries(); }});
         tvMode = hint(""); f.addView(tvMode);
+        sw(f, "sleep_off", "Оновлювати лише при розблокуванні", false);
+        f.addView(hint("Поки екран вимкнений — жодних запитів. Попередження за 30 хв до відключення приходить усе одно, а тривога — після розблокування."));
         tvBattery = hint(""); f.addView(tvBattery);
         f.addView(btn("Дозволити роботу у фоні", new View.OnClickListener() { public void onClick(View v) { askBattery(); }}));
 
@@ -354,7 +356,7 @@ public class MainActivity extends Activity {
         sBg.setText((ib ? "✅ " : "⚠ ") + ("fast".equals(um) ? "Швидкий" : "normal".equals(um) ? "Звичайний" : "Економний"));
         tvMode.setText("fast".equals(um) ? "Тривога кожні 30–60 с, графік — 10 хв. Телефон не засинає — витрата батареї найбільша."
                 : "normal".equals(um) ? "Тривога щохвилини, графік — 15 хв. Телефон засинає між перевірками."
-                : "Тривога кожні 2 хв, графік — 30 хв. Найменша витрата батареї; у глибокому сні перевірки можуть рідшати.");
+                : "Тривога кожні 5 хв, графік — 30 хв. Найменша витрата батареї.");
         String at = c.getString("app_theme", "dark");
         sLook.setText("light".equals(at) ? "Світла" : "amoled".equals(at) ? "AMOLED" : "Темна");
         String mode = "Перевіряється: " + Data.alertWhere(this, false) + " · кожні " + (MonitorService.alertEvery(this) / 1000) + " с";

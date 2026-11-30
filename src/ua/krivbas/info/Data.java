@@ -109,6 +109,9 @@ public final class Data {
 
     /** Режим оновлення: eco (за замовчуванням), normal, fast. */
     public static String updMode(Context c) { return cfg(c).getString("upd_mode", "eco"); }
+    /** Спати, поки екран вимкнений (оновлення — при розблокуванні). Не діє у швидкому режимі. */
+    public static boolean sleepWhenOff(Context c) { return !"fast".equals(updMode(c)) && cfg(c).getBoolean("sleep_off", true); }
+
     /** Постійно не давати телефону засинати — лише у швидкому режимі. */
     public static boolean realtime(Context c) { return "fast".equals(updMode(c)); }
 

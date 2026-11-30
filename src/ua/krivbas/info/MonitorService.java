@@ -14,6 +14,8 @@ public class MonitorService extends Service {
     public static final String ACTION_REFRESH = "ua.krivbas.info.REFRESH";
 
     public static final String ACTION_TICK = "ua.krivbas.info.TICK";
+    public static final String ACTION_WARN = "ua.krivbas.info.WARN";
+    private volatile boolean screenOn = true;
     static final long TICK_MS = 30000;              // крок циклу, поки телефон не спить
 
     /** Інтервал перевірки тривоги залежно від режиму. */
@@ -21,7 +23,7 @@ public class MonitorService extends Service {
         String m = Data.updMode(c);
         if ("fast".equals(m)) return Data.token(c).length() > 0 ? 30000 : 60000;
         if ("normal".equals(m)) return 60000;
-        return 120000;
+        return 5 * 60000L;
     }
 
     /** Інтервал оновлення графіка. */
@@ -67,13 +69,26 @@ public class MonitorService extends Service {
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         tickWl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "krivbas:tick");
         tickWl.setReferenceCounted(false);
-        // Коли екран вмикається — одразу оновити віджети (позначка «зараз», відлік).
+        screenOn = pm.isInteractive();
+        // Екран увімк. — перемалювати віджети; розблокування — оновити дані; вимк. — заснути.
         screenRx = new android.content.BroadcastReceiver() {
-            @Override public void onReceive(Context c, Intent i) {
-                if (h != null) h.post(new Runnable() { public void run() { lastWidgetSig = ""; tick(); } });
+            @Override public void onReceive(Context c, final Intent i) {
+                if (h == null) return;
+                h.post(new Runnable() { public void run() {
+                    String a = i.getAction();
+                    if (Intent.ACTION_SCREEN_OFF.equals(a)) { screenOn = false; scheduleWake(); return; }
+                    screenOn = true;
+                    if (Intent.ACTION_USER_PRESENT.equals(a) && Data.sleepWhenOff(MonitorService.this)) force = true;
+                    lastWidgetSig = "";
+                    h.removeCallbacks(loop);
+                    h.post(loop);
+                }});
             }
         };
-        registerReceiver(screenRx, new android.content.IntentFilter(Intent.ACTION_SCREEN_ON));
+        android.content.IntentFilter flt = new android.content.IntentFilter(Intent.ACTION_SCREEN_ON);
+        flt.addAction(Intent.ACTION_SCREEN_OFF);
+        flt.addAction(Intent.ACTION_USER_PRESENT);
+        registerReceiver(screenRx, flt);
         h.post(loop);
     }
 
@@ -93,6 +108,17 @@ public class MonitorService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         startForeground(Notif.ID_SERVICE, Notif.service(this, Data.alertLine(this)));
         String act = intent == null ? null : intent.getAction();
+        if (ACTION_WARN.equals(act)) {
+            if (tickWl != null) tickWl.acquire(20000);
+            if (h != null) h.post(new Runnable() { public void run() {
+                warnCheck();
+                lastWidgetSig = "";
+                updateWidgetsIfChanged();
+                scheduleWake();
+                if (tickWl != null && tickWl.isHeld()) tickWl.release();
+            }});
+            return START_STICKY;
+        }
         if (ACTION_REFRESH.equals(act) || ACTION_TICK.equals(act)) {
             if (ACTION_REFRESH.equals(act)) { force = true; lastWidgetSig = ""; }
             if (ACTION_TICK.equals(act) && tickWl != null) tickWl.acquire(60000); // не дати заснути під час запитів
@@ -126,6 +152,10 @@ public class MonitorService extends Service {
         boolean f = force;
         force = false;
         SharedPreferences st = Data.st(this);
+        if (!f && !screenOn && Data.sleepWhenOff(this)) {   // режим сну: поки екран вимкнений — жодних запитів
+            warnCheck();
+            return;
+        }
 
         // --- Тривога ---
         long alertEvery = alertEvery(this);
@@ -178,32 +208,10 @@ public class MonitorService extends Service {
             }
         }
 
-        // --- Попередження за 30 хв до відключення ---
-        Data.Power p = Data.power(this);
-        if (p.nextOffAt > 0) {
-            long left = p.nextOffAt - now;
-            if (left > 0 && left <= 31 * 60000L && st.getLong("warned_off", 0) != p.nextOffAt) {
-                st.edit().putLong("warned_off", p.nextOffAt).apply();
-                Notif.show(this, Notif.ID_POWER, Notif.CH_POWER, "⚡ Через " + Math.max(1, left / 60000) + " хв відключення",
-                        "За графіком о " + Data.hm(p.nextOffAt) + " (група " + Data.group(this) + "). Зарядіть телефон і павербанк.", false);
-            }
-        }
+        warnCheck();
 
         // --- Оновлення віджета і сервісного сповіщення ---
-        // --- Віджети і сповіщення сервісу — лише коли щось змінилося ---
-        String sig = widgetSig();
-        if (!sig.equals(lastWidgetSig)) {
-            lastWidgetSig = sig;
-            Widgets.updateAll(this);
-        }
-        String nt = Data.alertLine(this);
-        if (!nt.equals(lastNotifText)) {
-            lastNotifText = nt;
-            try {
-                ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE))
-                        .notify(Notif.ID_SERVICE, Notif.service(this, nt));
-            } catch (Throwable ignored) { }
-        }
+        updateWidgetsIfChanged();
     }
 
     /** Підпис усього, що видно на віджетах: якщо не змінився — перемальовувати не треба. */
@@ -218,6 +226,25 @@ public class MonitorService extends Service {
 
     /** Будильник, що розбудить телефон до наступної перевірки, навіть у глибокому сні. */
     void scheduleWake() {
+        android.app.AlarmManager am0 = (android.app.AlarmManager) getSystemService(ALARM_SERVICE);
+        // Будильник попередження: за 30 хв до найближчого відключення (працює і в режимі сну).
+        Data.Power pw = Data.power(this);
+        Intent wi = new Intent(this, TickReceiver.class).setAction(ACTION_WARN);
+        android.app.PendingIntent wpi = android.app.PendingIntent.getBroadcast(this, 8, wi,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT | 0x04000000);
+        long nowMs = System.currentTimeMillis();
+        long warnAt = Math.max(pw.nextOffAt - 30 * 60000L, nowMs + 5000);
+        boolean warned = Data.st(this).getLong("warned_off", 0) == pw.nextOffAt;
+        if (pw.nextOffAt > nowMs && !warned && Data.opt(this, "n_outage")) {
+            try { am0.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, warnAt, wpi); }
+            catch (Throwable t) { am0.set(android.app.AlarmManager.RTC_WAKEUP, warnAt, wpi); }
+        } else am0.cancel(wpi);
+
+        Intent ti = new Intent(this, TickReceiver.class);
+        android.app.PendingIntent tpi = android.app.PendingIntent.getBroadcast(this, 7, ti,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT | 0x04000000);
+        if (!screenOn && Data.sleepWhenOff(this)) { am0.cancel(tpi); return; }   // спимо до розблокування
+
         long next = Math.min(lastAlert + alertEvery(this), lastSched + schedEvery(this));
         next = Math.max(next, System.currentTimeMillis() + 15000);
         Intent i = new Intent(this, TickReceiver.class);
@@ -226,5 +253,38 @@ public class MonitorService extends Service {
         android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(ALARM_SERVICE);
         try { am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, next, pi); }
         catch (Throwable t) { am.set(android.app.AlarmManager.RTC_WAKEUP, next, pi); }
+    }
+
+    /** Попередження за 30 хв до відключення (з кешованого графіка, без інтернету). */
+    void warnCheck() {
+        long now = System.currentTimeMillis();
+        SharedPreferences st = Data.st(this);
+        Data.Power p = Data.power(this);
+        if (p.nextOffAt > 0) {
+            long left = p.nextOffAt - now;
+            if (left > 0 && left <= 31 * 60000L && st.getLong("warned_off", 0) != p.nextOffAt) {
+                st.edit().putLong("warned_off", p.nextOffAt).apply();
+                Notif.show(this, Notif.ID_POWER, Notif.CH_POWER, "⚡ Через " + Math.max(1, left / 60000) + " хв відключення",
+                        "За графіком о " + Data.hm(p.nextOffAt) + " (група " + Data.group(this) + "). Зарядіть телефон і павербанк.", false);
+            }
+        }
+
+    }
+
+    void updateWidgetsIfChanged() {
+        // --- Віджети і сповіщення сервісу — лише коли щось змінилося ---
+        String sig = widgetSig();
+        if (!sig.equals(lastWidgetSig)) {
+            lastWidgetSig = sig;
+            Widgets.updateAll(this);
+        }
+        String nt = Data.alertLine(this);
+        if (!nt.equals(lastNotifText)) {
+            lastNotifText = nt;
+            try {
+                ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE))
+                        .notify(Notif.ID_SERVICE, Notif.service(this, nt));
+            } catch (Throwable ignored) { }
+        }
     }
 }
