@@ -105,7 +105,7 @@ public final class Data {
     public static String barSize(Context c) { return cfg(c).getString("bar_size", "mid"); }
 
     public static boolean opt(Context c, String key) { return cfg(c).getBoolean(key, true); }
-    public static String theme(Context c) { return cfg(c).getString("w_theme", "dark"); }
+    public static String theme(Context c) { return cfg(c).getString("w_theme", "pixel"); }
 
     /** Режим оновлення: eco (за замовчуванням), normal, fast. */
     public static String updMode(Context c) { return cfg(c).getString("upd_mode", "eco"); }
@@ -343,7 +343,13 @@ public final class Data {
      * Головна смуга віджета. Якщо увімкнено «ковзний» режим і вже є графік на завтра —
      * показує вікно від «зараз − 2 год» на 24 години вперед, захоплюючи наступну добу.
      */
+    /** Кольори смуги для віджетів поточної теми (null — стандартні). */
+    public static int[] widgetBarColors(Context c) {
+        return "pixel".equals(theme(c)) ? Pal.barColors(Pal.widget(c)) : null;
+    }
+
     public static Bitmap mainBar(Context c, int w, int h, boolean light, int labelPx) {
+        int[] cols = widgetBarColors(c);
         String today = InfoWidget.currentDaySlots(c);
         String tm = tomorrowSlots(c);
         long now = System.currentTimeMillis();
@@ -352,9 +358,9 @@ public final class Data {
             String all = today + tm;
             int idx = (int) ((now - day0) / 1800000L) - 4;   // 2 години = 4 клітинки
             idx = Math.max(0, Math.min(48, idx));
-            return drawSlots(all.substring(idx, idx + 48), day0 + idx * 1800000L, true, w, h, light, labelPx);
+            return drawSlots(all.substring(idx, idx + 48), day0 + idx * 1800000L, true, w, h, light, labelPx, cols);
         }
-        return drawSlots(today, day0, true, w, h, light, labelPx);
+        return drawSlots(today, day0, true, w, h, light, labelPx, cols);
     }
 
     /** true, якщо головна смуга зараз у ковзному режимі (тоді окрема смуга «завтра» не потрібна). */
@@ -362,6 +368,11 @@ public final class Data {
 
     /** Малює 48 півгодинних клітинок, що починаються з моменту start. */
     public static Bitmap drawSlots(String slots, long start, boolean markNow, int w, int h, boolean light, int labelPx) {
+        return drawSlots(slots, start, markNow, w, h, light, labelPx, null);
+    }
+
+    /** cols — {світло є, нема, невідомо, підписи, «зараз»} або null для стандартних кольорів. */
+    public static Bitmap drawSlots(String slots, long start, boolean markNow, int w, int h, boolean light, int labelPx, int[] cols) {
         w = Math.max(48, w);
         h = Math.max(labelPx + 6, h);
         int barH = labelPx > 0 ? h - labelPx - 2 : h;
@@ -372,13 +383,14 @@ public final class Data {
         float r = Math.min(cw * 0.25f, 6f);
         for (int i = 0; i < 48; i++) {
             char ch = slots != null && slots.length() == 48 ? slots.charAt(i) : '0';
-            int off = light ? Color.rgb(205, 205, 210) : Color.rgb(55, 55, 60);
-            int unk = light ? Color.rgb(235, 235, 238) : Color.rgb(110, 110, 110);
-            p.setColor(ch == '1' ? Color.rgb(67, 160, 71) : ch == '2' ? off : unk);
+            int on = cols != null ? cols[0] : Color.rgb(67, 160, 71);
+            int off = cols != null ? cols[1] : light ? Color.rgb(205, 205, 210) : Color.rgb(55, 55, 60);
+            int unk = cols != null ? cols[2] : light ? Color.rgb(235, 235, 238) : Color.rgb(110, 110, 110);
+            p.setColor(ch == '1' ? on : ch == '2' ? off : unk);
             cv.drawRoundRect(new android.graphics.RectF(i * cw + 0.75f, 0, (i + 1) * cw - 0.75f, barH), r, r, p);
         }
-        int txt = light ? Color.argb(170, 0, 0, 0) : Color.argb(170, 255, 255, 255);
-        int acc = light ? Color.rgb(230, 120, 0) : Color.rgb(255, 202, 40);
+        int txt = cols != null ? cols[3] : light ? Color.argb(170, 0, 0, 0) : Color.argb(170, 255, 255, 255);
+        int acc = cols != null ? cols[4] : light ? Color.rgb(230, 120, 0) : Color.rgb(255, 202, 40);
         p.setTextSize(Math.max(1, labelPx) * 0.85f);
         p.setTextAlign(Paint.Align.CENTER);
         Calendar t = Calendar.getInstance();

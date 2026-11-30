@@ -77,6 +77,7 @@ public class MonitorService extends Service {
                 h.post(new Runnable() { public void run() {
                     String a = i.getAction();
                     if (Intent.ACTION_SCREEN_OFF.equals(a)) { screenOn = false; scheduleWake(); return; }
+                    if (Intent.ACTION_CONFIGURATION_CHANGED.equals(a)) { lastWidgetSig = ""; updateWidgetsIfChanged(); return; }
                     screenOn = true;
                     if (Intent.ACTION_USER_PRESENT.equals(a) && Data.sleepWhenOff(MonitorService.this)) force = true;
                     lastWidgetSig = "";
@@ -88,6 +89,7 @@ public class MonitorService extends Service {
         android.content.IntentFilter flt = new android.content.IntentFilter(Intent.ACTION_SCREEN_ON);
         flt.addAction(Intent.ACTION_SCREEN_OFF);
         flt.addAction(Intent.ACTION_USER_PRESENT);
+        flt.addAction(Intent.ACTION_CONFIGURATION_CHANGED);   // нові шпалери / темна тема → нові кольори Pixel
         registerReceiver(screenRx, flt);
         h.post(loop);
     }
@@ -221,7 +223,7 @@ public class MonitorService extends Service {
         long step = Data.countdown(this) ? 60000L : 1800000L;   // відлік — щохвилини, інакше — щопівгодини
         return st.getString("alert", "") + st.getLong("alert_since", 0) + "|" + st.getString("today", "")
                 + st.getString("tomorrow", "") + st.getString("date_today", "") + "|" + Data.group(this)
-                + st.getString("sched_err", "") + "|" + (now / step) + "|" + st.getLong("alert_checked", 0) / 600000L;
+                + st.getString("sched_err", "") + "|" + Pal.widget(this).bg + "|" + (now / step) + "|" + st.getLong("alert_checked", 0) / 600000L;
     }
 
     /** Будильник, що розбудить телефон до наступної перевірки, навіть у глибокому сні. */

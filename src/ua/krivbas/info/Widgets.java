@@ -64,19 +64,43 @@ public final class Widgets {
     /** Будує RemoteViews; використовується і для віджетів, і для превʼю в налаштуваннях. */
     public static RemoteViews build(Context c, int kind, android.os.Bundle opts) {
         String theme = Data.theme(c);
-        boolean light = "light".equals(theme);
-        int fg = light ? Color.rgb(32, 33, 36) : Color.WHITE;
-        int fg2 = light ? Color.argb(140, 32, 33, 36) : Color.argb(150, 255, 255, 255);
+        boolean pixel = "pixel".equals(theme);
+        Pal.W pw = pixel ? Pal.widget(c) : null;
+        boolean light = pixel ? pw.light : "light".equals(theme);
+        int fg = pixel ? pw.fg : light ? Color.rgb(32, 33, 36) : Color.WHITE;
+        int fg2 = pixel ? pw.fg2 : light ? Color.argb(140, 32, 33, 36) : Color.argb(150, 255, 255, 255);
 
         int layout = kind == COMPACT ? R.layout.widget_compact : kind == MINI ? R.layout.widget_mini
                 : kind == STRIP ? R.layout.widget_strip : R.layout.widget;
         RemoteViews v = new RemoteViews(c.getPackageName(), layout);
-        v.setInt(R.id.root, "setBackgroundResource", bgRes(theme));
+        if (pixel) {
+            v.setInt(R.id.root, "setBackgroundResource", 0);
+            vis(v, R.id.iv_bg, true);
+            float d = c.getResources().getDisplayMetrics().density;
+            int wDp = kind == MINI ? 140 : 320, hDp = kind == FULL ? 150 : kind == MINI ? 140 : 60;
+            if (opts != null) {
+                if (opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) > 0) wDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+                if (opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) > 0) hDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
+            }
+            float rad = Math.min(28 * d, Math.min(wDp, hDp) * d / 2f);
+            v.setImageViewBitmap(R.id.iv_bg, Pal.roundBg(pw.bg, (int) (wDp * d), (int) (hDp * d), rad));
+        } else {
+            vis(v, R.id.iv_bg, false);
+            v.setInt(R.id.root, "setBackgroundResource", bgRes(theme));
+        }
 
         boolean sA = Data.opt(c, "show_alert"), sP = Data.opt(c, "show_power");
 
         vis(v, R.id.tv_alert, sA);
-        v.setInt(R.id.tv_alert, "setBackgroundResource", Data.alertBg(c));
+        String ast = Data.st(c).getString("alert", "?");
+        if (pixel && !"A".equals(ast) && !"P".equals(ast)) {
+            // спокійний стан у стилі Pixel: без плашки, акцентним кольором
+            v.setInt(R.id.tv_alert, "setBackgroundResource", 0);
+            v.setTextColor(R.id.tv_alert, pw.calm);
+        } else {
+            v.setInt(R.id.tv_alert, "setBackgroundResource", Data.alertBg(c));
+            v.setTextColor(R.id.tv_alert, Color.WHITE);
+        }
         vis(v, R.id.tv_power, sP);
         v.setTextColor(R.id.tv_power, fg);
 
@@ -156,6 +180,6 @@ public final class Widgets {
         int wDp = 300;
         if (o != null && o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) > 0) wDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
         int wPx = Math.min(1080, (int) ((wDp - 20) * d));
-        return Data.bar(slots, false, wPx, (int) (12 * d), light, 0);
+        return Data.drawSlots(slots, Data.midnight(System.currentTimeMillis()), false, wPx, (int) (12 * d), light, 0, Data.widgetBarColors(c));
     }
 }

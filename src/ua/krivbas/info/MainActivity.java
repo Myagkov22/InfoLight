@@ -59,13 +59,15 @@ public class MainActivity extends Activity {
     private final List<LinearLayout> bodies = new ArrayList<LinearLayout>();
     private final List<TextView> chevrons = new ArrayList<TextView>();
 
-    static final String[] W_THEMES = {"dark", "light", "clear", "amoled", "navy", "graphite", "forest"};
-    static final String[] W_THEME_N = {"Темна", "Світла", "Прозора", "AMOLED", "Синя", "Графіт", "Ліс"};
+    static final String[] W_THEMES = {"pixel", "dark", "light", "clear", "amoled", "navy", "graphite", "forest"};
+    static final String[] W_THEME_N = {"Pixel", "Темна", "Світла", "Прозора", "AMOLED", "Синя", "Графіт", "Ліс"};
 
     @Override protected void onCreate(Bundle b) {
-        String appTheme = Data.cfg(this).getString("app_theme", "dark");
-        lightApp = "light".equals(appTheme);
-        setTheme(lightApp ? android.R.style.Theme_Material_Light_NoActionBar : android.R.style.Theme_Material_NoActionBar);
+        String appTheme = Data.cfg(this).getString("app_theme", "pixel");
+        boolean pixelApp = "pixel".equals(appTheme);
+        lightApp = pixelApp ? !Pal.night(this) : "light".equals(appTheme);
+        if (pixelApp) setTheme(lightApp ? android.R.style.Theme_DeviceDefault_Light_NoActionBar : android.R.style.Theme_DeviceDefault_NoActionBar);
+        else setTheme(lightApp ? android.R.style.Theme_Material_Light_NoActionBar : android.R.style.Theme_Material_NoActionBar);
         super.onCreate(b);
         palette(appTheme);
         dp = (int) getResources().getDisplayMetrics().density;
@@ -123,7 +125,7 @@ public class MainActivity extends Activity {
         bWidgets = section(l, "🎨", "Віджети"); sWidgets = lastSummary;
         bWidgets.addView(hint("Додати: довге натискання на екрані → Віджети → InfoLight"));
         sub(bWidgets, "Тема");
-        chips(bWidgets, W_THEME_N, W_THEMES, "w_theme", "dark", new Runnable() { public void run() { applyWidgets(); }});
+        chips(bWidgets, W_THEME_N, W_THEMES, "w_theme", "pixel", new Runnable() { public void run() { applyWidgets(); }});
         sub(bWidgets, "Смуга графіка");
         chips(bWidgets, new String[]{"Ковзна −2…+22 год", "Доба 0–24"}, new String[]{"roll", "day"}, "bar_mode", "roll",
                 new Runnable() { public void run() { applyWidgets(); }});
@@ -244,7 +246,7 @@ public class MainActivity extends Activity {
 
         // 7 Оформлення
         LinearLayout lk = section(l, "🖌", "Оформлення застосунку"); sLook = lastSummary;
-        chips(lk, new String[]{"Темна", "AMOLED", "Світла"}, new String[]{"dark", "amoled", "light"}, "app_theme", "dark",
+        chips(lk, new String[]{"Pixel", "Темна", "AMOLED", "Світла"}, new String[]{"pixel", "dark", "amoled", "light"}, "app_theme", "pixel",
                 new Runnable() { public void run() { recreate(); }});
 
         TextView foot = tv("alerts.in.ua · ubilling · svitlo.live", 11, false, cSub);
@@ -262,6 +264,26 @@ public class MainActivity extends Activity {
     }
 
     void palette(String t) {
+        if ("pixel".equals(t)) {
+            if (lightApp) {
+                cBg = Pal.sys(this, "system_neutral1_10", Color.rgb(255, 248, 245));
+                cCard = Pal.sys(this, "system_accent2_50", Color.rgb(255, 237, 229));
+                cText = Pal.sys(this, "system_neutral1_900", Color.rgb(32, 26, 24));
+                cSub = Pal.sys(this, "system_neutral2_600", Color.rgb(110, 95, 90));
+                cAccent = Pal.sys(this, "system_accent1_600", Color.rgb(140, 75, 45));
+                cLine = Pal.sys(this, "system_neutral2_200", Color.rgb(216, 194, 186));
+                cOnAccent = Color.WHITE;
+            } else {
+                cBg = Pal.sys(this, "system_neutral1_900", Color.rgb(26, 17, 14));
+                cCard = Pal.sys(this, "system_accent2_800", Color.rgb(72, 43, 30));
+                cText = Pal.sys(this, "system_accent1_50", Color.rgb(255, 237, 229));
+                cSub = Pal.sys(this, "system_accent2_200", Color.rgb(231, 189, 172));
+                cAccent = Pal.sys(this, "system_accent1_200", Color.rgb(255, 181, 150));
+                cLine = Pal.sys(this, "system_accent2_700", Color.rgb(98, 62, 47));
+                cOnAccent = Pal.sys(this, "system_accent1_800", Color.rgb(90, 40, 20));
+            }
+            return;
+        }
         if ("light".equals(t)) {
             cBg = Color.rgb(242, 243, 246); cCard = Color.WHITE; cText = Color.rgb(31, 33, 36);
             cSub = Color.rgb(100, 104, 110); cAccent = Color.rgb(224, 138, 0); cLine = Color.rgb(222, 224, 228);
@@ -319,13 +341,13 @@ public class MainActivity extends Activity {
         tPowerSub.setText((g.length() > 0 ? "черга " + g : "черга —") + (pw.offHoursToday > 0 ? " · без світла " + MainActivity.fmtH(pw.offHoursToday) : ""));
         // Графік
         int w = Math.max(480, getResources().getDisplayMetrics().widthPixels - 56 * dp);
-        ivToday.setImageBitmap(Data.bar(InfoWidget.currentDaySlots(this), true, w, (int) (34 * dp), lightApp, (int) (11 * dp)));
+        ivToday.setImageBitmap(appBar(InfoWidget.currentDaySlots(this), true, w));
         String tm = st.getString("tomorrow", "");
         String local = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date());
         boolean tmOk = local.equals(st.getString("date_today", "")) && Data.hasData(tm);
         tvTomorrowLbl.setText(tmOk ? "Завтра" : "Завтра · ще не опубліковано");
         ivTomorrow.setVisibility(tmOk ? View.VISIBLE : View.GONE);
-        if (tmOk) ivTomorrow.setImageBitmap(Data.bar(tm, false, w, (int) (34 * dp), lightApp, (int) (11 * dp)));
+        if (tmOk) ivTomorrow.setImageBitmap(appBar(tm, false, w));
         // Помилки
         StringBuilder err = new StringBuilder();
         String ae = st.getString("alert_err", ""), se = st.getString("sched_err", "");
@@ -357,12 +379,22 @@ public class MainActivity extends Activity {
         tvMode.setText("fast".equals(um) ? "Тривога кожні 30–60 с, графік — 10 хв. Телефон не засинає — витрата батареї найбільша."
                 : "normal".equals(um) ? "Тривога щохвилини, графік — 15 хв. Телефон засинає між перевірками."
                 : "Тривога кожні 5 хв, графік — 30 хв. Найменша витрата батареї.");
-        String at = c.getString("app_theme", "dark");
-        sLook.setText("light".equals(at) ? "Світла" : "amoled".equals(at) ? "AMOLED" : "Темна");
+        String at = c.getString("app_theme", "pixel");
+        sLook.setText("pixel".equals(at) ? "Pixel (кольори шпалер)" : "light".equals(at) ? "Світла" : "amoled".equals(at) ? "AMOLED" : "Темна");
         String mode = "Перевіряється: " + Data.alertWhere(this, false) + " · кожні " + (MonitorService.alertEvery(this) / 1000) + " с";
         if (!tok && Data.aRaion(this).length() > 0) mode += "\nБез токена — лише по області.";
         tvAlertMode.setText(mode);
         tvBattery.setText(ib ? "✅ Дозволено" : "⚠ Оптимізація батареї увімкнена");
+    }
+
+    android.graphics.Bitmap appBar(String slots, boolean now, int w) {
+        int[] cols = null;
+        if ("pixel".equals(Data.cfg(this).getString("app_theme", "pixel"))) {
+            cols = new int[]{cAccent, cLine, Pal.sys(this, lightApp ? "system_neutral2_100" : "system_neutral2_700", cLine),
+                    Color.argb(190, Color.red(cText), Color.green(cText), Color.blue(cText)),
+                    Pal.sys(this, lightApp ? "system_accent3_500" : "system_accent3_200", Color.rgb(255, 202, 40))};
+        }
+        return Data.drawSlots(slots, Data.midnight(System.currentTimeMillis()), now, w, (int) (34 * dp), lightApp, (int) (11 * dp), cols);
     }
 
     static int idx(String[] a, String v) { for (int i = 0; i < a.length; i++) if (a[i].equals(v)) return i; return -1; }
