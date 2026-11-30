@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
     private FrameLayout pvFull, pvStrip, pvCompact, pvMini;
     private EditText etToken;
     private Spinner spGroup, spOblast, spRaion, spRegion;
-    private TextView tvAlertMode, tvBattery;
+    private TextView tvAlertMode, tvBattery, tvMode;
     private String lastGroups = null, lastRegions = null;
     private List<String[]> regionItems = new ArrayList<String[]>();
     private final List<LinearLayout> bodies = new ArrayList<LinearLayout>();
@@ -233,15 +233,10 @@ public class MainActivity extends Activity {
 
         // 6 Фон
         LinearLayout f = section(l, "⚙️", "Робота у фоні"); sBg = lastSummary;
-        Switch rt = sw(f, "realtime", "Тривоги без затримок", false);
-        rt.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            public void onCheckedChanged(CompoundButton bt, boolean on) {
-                Data.cfg(MainActivity.this).edit().putBoolean("realtime", on).apply();
-                MonitorService.start(MainActivity.this, false);
-                refreshSummaries();
-            }
-        });
-        f.addView(hint("Не дає телефону засинати. Трохи більша витрата батареї."));
+        sub(f, "Як часто оновлювати");
+        chips(f, new String[]{"Економний", "Звичайний", "Швидкий"}, new String[]{"eco", "normal", "fast"}, "upd_mode", "eco",
+                new Runnable() { public void run() { MonitorService.start(MainActivity.this, true); refreshSummaries(); }});
+        tvMode = hint(""); f.addView(tvMode);
         tvBattery = hint(""); f.addView(tvBattery);
         f.addView(btn("Дозволити роботу у фоні", new View.OnClickListener() { public void onClick(View v) { askBattery(); }}));
 
@@ -355,10 +350,14 @@ public class MainActivity extends Activity {
         boolean tok = Data.token(this).length() > 0;
         sAlert.setText(Data.alertWhere(this, true) + (tok ? "" : " · без токена"));
         boolean ib = ignoringBattery();
-        sBg.setText((ib ? "✅" : "⚠") + (c.getBoolean("realtime", true) ? " без затримок" : " економно"));
+        String um = Data.updMode(this);
+        sBg.setText((ib ? "✅ " : "⚠ ") + ("fast".equals(um) ? "Швидкий" : "normal".equals(um) ? "Звичайний" : "Економний"));
+        tvMode.setText("fast".equals(um) ? "Тривога кожні 30–60 с, графік — 10 хв. Телефон не засинає — витрата батареї найбільша."
+                : "normal".equals(um) ? "Тривога щохвилини, графік — 15 хв. Телефон засинає між перевірками."
+                : "Тривога кожні 2 хв, графік — 30 хв. Найменша витрата батареї; у глибокому сні перевірки можуть рідшати.");
         String at = c.getString("app_theme", "dark");
         sLook.setText("light".equals(at) ? "Світла" : "amoled".equals(at) ? "AMOLED" : "Темна");
-        String mode = "Перевіряється: " + Data.alertWhere(this, false) + (tok ? " · кожні 30 с" : " · щохвилини");
+        String mode = "Перевіряється: " + Data.alertWhere(this, false) + " · кожні " + (MonitorService.alertEvery(this) / 1000) + " с";
         if (!tok && Data.aRaion(this).length() > 0) mode += "\nБез токена — лише по області.";
         tvAlertMode.setText(mode);
         tvBattery.setText(ib ? "✅ Дозволено" : "⚠ Оптимізація батареї увімкнена");

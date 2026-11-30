@@ -13,20 +13,36 @@ import android.os.PowerManager;
 public class MonitorService extends Service {
     public static final String ACTION_REFRESH = "ua.krivbas.info.REFRESH";
 
-    static final long TICK_MS = 30000;              // крок циклу
-    static final long ALERT_TOKEN_MS = 30000;       // з токеном alerts.in.ua
-    static final long ALERT_FREE_MS = 60000;        // без токена (ubilling, рівень області)
-    static final long SCHED_MS = 10 * 60000;
+    public static final String ACTION_TICK = "ua.krivbas.info.TICK";
+    static final long TICK_MS = 30000;              // крок циклу, поки телефон не спить
+
+    /** Інтервал перевірки тривоги залежно від режиму. */
+    static long alertEvery(Context c) {
+        String m = Data.updMode(c);
+        if ("fast".equals(m)) return Data.token(c).length() > 0 ? 30000 : 60000;
+        if ("normal".equals(m)) return 60000;
+        return 120000;
+    }
+
+    /** Інтервал оновлення графіка. */
+    static long schedEvery(Context c) {
+        String m = Data.updMode(c);
+        return "fast".equals(m) ? 10 * 60000L : "normal".equals(m) ? 15 * 60000L : 30 * 60000L;
+    }
 
     private HandlerThread thread;
     private Handler h;
-    private PowerManager.WakeLock wl;
+    private PowerManager.WakeLock wl, tickWl;
+    private String lastWidgetSig = "", lastNotifText = "";
+    private android.content.BroadcastReceiver screenRx;
     private long lastAlert, lastSched;
     private volatile boolean force;
 
-    public static void start(Context c, boolean refresh) {
+    public static void start(Context c, boolean refresh) { start(c, refresh ? ACTION_REFRESH : null); }
+
+    public static void start(Context c, String action) {
         Intent i = new Intent(c, MonitorService.class);
-        if (refresh) i.setAction(ACTION_REFRESH);
+        if (action != null) i.setAction(action);
         try {
             if (android.os.Build.VERSION.SDK_INT >= 26) {
                 Context.class.getMethod("startForegroundService", Intent.class).invoke(c, i);
@@ -48,6 +64,16 @@ public class MonitorService extends Service {
         thread.start();
         h = new Handler(thread.getLooper());
         applyWakeLock();
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        tickWl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "krivbas:tick");
+        tickWl.setReferenceCounted(false);
+        // Коли екран вмикається — одразу оновити віджети (позначка «зараз», відлік).
+        screenRx = new android.content.BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent i) {
+                if (h != null) h.post(new Runnable() { public void run() { lastWidgetSig = ""; tick(); } });
+            }
+        };
+        registerReceiver(screenRx, new android.content.IntentFilter(Intent.ACTION_SCREEN_ON));
         h.post(loop);
     }
 
@@ -66,8 +92,10 @@ public class MonitorService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         startForeground(Notif.ID_SERVICE, Notif.service(this, Data.alertLine(this)));
-        if (intent != null && ACTION_REFRESH.equals(intent.getAction())) {
-            force = true;
+        String act = intent == null ? null : intent.getAction();
+        if (ACTION_REFRESH.equals(act) || ACTION_TICK.equals(act)) {
+            if (ACTION_REFRESH.equals(act)) { force = true; lastWidgetSig = ""; }
+            if (ACTION_TICK.equals(act) && tickWl != null) tickWl.acquire(60000); // не дати заснути під час запитів
             if (h != null) { h.removeCallbacks(loop); h.post(loop); }
         }
         if (h != null) h.post(new Runnable() { public void run() { applyWakeLock(); } });
@@ -78,12 +106,16 @@ public class MonitorService extends Service {
         if (h != null) h.removeCallbacksAndMessages(null);
         if (thread != null) thread.quitSafely();
         if (wl != null && wl.isHeld()) wl.release();
+        if (tickWl != null && tickWl.isHeld()) tickWl.release();
+        try { unregisterReceiver(screenRx); } catch (Throwable ignored) { }
         super.onDestroy();
     }
 
     private final Runnable loop = new Runnable() {
         public void run() {
             try { tick(); } catch (Throwable ignored) { }
+            scheduleWake();
+            if (tickWl != null && tickWl.isHeld()) tickWl.release();
             h.removeCallbacks(this);
             h.postDelayed(this, TICK_MS);
         }
@@ -96,7 +128,7 @@ public class MonitorService extends Service {
         SharedPreferences st = Data.st(this);
 
         // --- Тривога ---
-        long alertEvery = Data.token(this).length() > 0 ? ALERT_TOKEN_MS : ALERT_FREE_MS;
+        long alertEvery = alertEvery(this);
         if (f || now - lastAlert >= alertEvery - 1000) {
             lastAlert = now;
             try {
@@ -126,7 +158,7 @@ public class MonitorService extends Service {
         }
 
         // --- Графік ---
-        if (f || now - lastSched >= SCHED_MS) {
+        if (f || now - lastSched >= schedEvery(this)) {
             try {
                 Data.fetchSchedule(this);
                 lastSched = now;
@@ -141,7 +173,7 @@ public class MonitorService extends Service {
                             "ДТЕК оновив графік для групи " + Data.group(this) + ". " + Data.powerLine(this), false);
                 }
             } catch (Exception ex) {
-                lastSched = now - SCHED_MS + 60000; // повтор через хвилину
+                lastSched = now - schedEvery(this) + 60000; // повтор через хвилину
                 st.edit().putString("sched_err", String.valueOf(ex.getMessage())).apply();
             }
         }
@@ -158,10 +190,41 @@ public class MonitorService extends Service {
         }
 
         // --- Оновлення віджета і сервісного сповіщення ---
-        InfoWidget.updateAll(this);
-        try {
-            ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE))
-                    .notify(Notif.ID_SERVICE, Notif.service(this, Data.alertLine(this)));
-        } catch (Throwable ignored) { }
+        // --- Віджети і сповіщення сервісу — лише коли щось змінилося ---
+        String sig = widgetSig();
+        if (!sig.equals(lastWidgetSig)) {
+            lastWidgetSig = sig;
+            Widgets.updateAll(this);
+        }
+        String nt = Data.alertLine(this);
+        if (!nt.equals(lastNotifText)) {
+            lastNotifText = nt;
+            try {
+                ((android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE))
+                        .notify(Notif.ID_SERVICE, Notif.service(this, nt));
+            } catch (Throwable ignored) { }
+        }
+    }
+
+    /** Підпис усього, що видно на віджетах: якщо не змінився — перемальовувати не треба. */
+    String widgetSig() {
+        SharedPreferences st = Data.st(this);
+        long now = System.currentTimeMillis();
+        long step = Data.countdown(this) ? 60000L : 1800000L;   // відлік — щохвилини, інакше — щопівгодини
+        return st.getString("alert", "") + st.getLong("alert_since", 0) + "|" + st.getString("today", "")
+                + st.getString("tomorrow", "") + st.getString("date_today", "") + "|" + Data.group(this)
+                + st.getString("sched_err", "") + "|" + (now / step) + "|" + st.getLong("alert_checked", 0) / 600000L;
+    }
+
+    /** Будильник, що розбудить телефон до наступної перевірки, навіть у глибокому сні. */
+    void scheduleWake() {
+        long next = Math.min(lastAlert + alertEvery(this), lastSched + schedEvery(this));
+        next = Math.max(next, System.currentTimeMillis() + 15000);
+        Intent i = new Intent(this, TickReceiver.class);
+        android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(this, 7, i,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT | 0x04000000);
+        android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(ALARM_SERVICE);
+        try { am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, next, pi); }
+        catch (Throwable t) { am.set(android.app.AlarmManager.RTC_WAKEUP, next, pi); }
     }
 }

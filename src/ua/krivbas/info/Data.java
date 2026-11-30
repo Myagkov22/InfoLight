@@ -107,7 +107,10 @@ public final class Data {
     public static boolean opt(Context c, String key) { return cfg(c).getBoolean(key, true); }
     public static String theme(Context c) { return cfg(c).getString("w_theme", "dark"); }
 
-    public static boolean realtime(Context c) { return cfg(c).getBoolean("realtime", true); }
+    /** Режим оновлення: eco (за замовчуванням), normal, fast. */
+    public static String updMode(Context c) { return cfg(c).getString("upd_mode", "eco"); }
+    /** Постійно не давати телефону засинати — лише у швидкому режимі. */
+    public static boolean realtime(Context c) { return "fast".equals(updMode(c)); }
 
     // ---------------- HTTP ----------------
     static String get(String url) throws Exception {
