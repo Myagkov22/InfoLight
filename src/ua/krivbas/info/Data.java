@@ -416,7 +416,7 @@ public final class Data {
                 cv.drawText(midnightMark ? "0" : String.valueOf(hr == 0 && i == 48 ? 24 : hr), tx, h - 2, p);
             }
         }
-        // Підписи лише там, де світло вмикають або вимикають (16, 16:30 …), без накладань.
+        // Підписи лише там, де світло вмикають або вимикають (15:00, 16:30 …), без накладань.
         if (sw && labelPx > 0) {
             float lastRight = -1000;
             p.setColor(txt);
@@ -425,7 +425,7 @@ public final class Data {
                 if (a == b || a == '0' || b == '0') continue;
                 t.setTimeInMillis(start + i * 1800000L);
                 int hr = t.get(Calendar.HOUR_OF_DAY), mi = t.get(Calendar.MINUTE);
-                String lab = mi == 0 ? String.valueOf(hr) : hr + ":" + (mi < 10 ? "0" : "") + mi;
+                String lab = hr + ":" + (mi < 10 ? "0" : "") + mi;   // 15:00, 16:30
                 float tw = p.measureText(lab);
                 float x = i * cw;
                 float tx = Math.min(Math.max(x, tw / 2f + 1), w - tw / 2f - 1);
