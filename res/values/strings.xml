@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">InfoLight</string>
+    <string name="widget_name">InfoLight · Повний</string>
+    <string name="widget_compact_name">InfoLight · Рядок</string>
+    <string name="widget_mini_name">InfoLight · Міні</string>
+    <string name="widget_strip_name">InfoLight · Смуга з графіком</string>
+</resources>

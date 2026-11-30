@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="10dp"
+    android:background="@drawable/bg_widget">
+
+    <TextView android:id="@+id/tv_alert"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingLeft="8dp" android:paddingRight="8dp"
+        android:paddingTop="4dp" android:paddingBottom="4dp"
+        android:background="@drawable/bg_grey"
+        android:textColor="#FFFFFF"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:maxLines="1"
+        android:text="Тривога: завантаження…" />
+
+    <TextView android:id="@+id/tv_power"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:textColor="#FFFFFF"
+        android:textSize="13sp"
+        android:maxLines="2"
+        android:text="Світло: завантаження…" />
+
+    <ImageView android:id="@+id/iv_bar"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:minHeight="26dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="2dp"
+        android:scaleType="fitXY" />
+
+    <ImageView android:id="@+id/iv_bar_fixed"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:adjustViewBounds="true"
+        android:scaleType="fitXY"
+        android:visibility="gone" />
+
+    <TextView android:id="@+id/tv_tm_label"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="1dp"
+        android:textColor="#99FFFFFF"
+        android:textSize="10sp"
+        android:maxLines="1"
+        android:visibility="gone"
+        android:text="завтра" />
+
+    <ImageView android:id="@+id/iv_bar_tm"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:adjustViewBounds="true"
+        android:scaleType="fitXY"
+        android:visibility="gone" />
+
+    <TextView android:id="@+id/tv_weather"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:textColor="#FFFFFF"
+        android:textSize="13sp"
+        android:maxLines="1"
+        android:text="Погода: завантаження…" />
+
+    <TextView android:id="@+id/tv_eco"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:textColor="#FFFFFF"
+        android:textSize="13sp"
+        android:maxLines="1"
+        android:visibility="gone"
+        android:text="" />
+
+    <TextView android:id="@+id/tv_updated"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="#99FFFFFF"
+        android:textSize="10sp"
+        android:gravity="right"
+        android:maxLines="1"
+        android:text="" />
+</LinearLayout>
