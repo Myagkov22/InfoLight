@@ -133,6 +133,7 @@ public class MainActivity extends Activity {
         sub(bWidgets, "Підписи під смугою");
         chips(bWidgets, new String[]{"Час увімк./вимк.", "Кожні 3 год"}, new String[]{"switch", "hours"}, "bar_labels", "switch",
                 new Runnable() { public void run() { Data.loadLabelMode(MainActivity.this); applyWidgets(); }});
+        Switch durSw = sw(bWidgets, "bar_dur", "Тривалість світла/відключення на смузі", true);
         sub(bWidgets, "Товщина смуги у віджеті 4×1");
         chips(bWidgets, new String[]{"Тонка", "Середня", "На все місце"}, new String[]{"thin", "mid", "fill"}, "bar_size", "mid",
                 new Runnable() { public void run() { applyWidgets(); }});
@@ -629,6 +630,7 @@ public class MainActivity extends Activity {
         s.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             public void onCheckedChanged(CompoundButton b, boolean on) {
                 Data.cfg(MainActivity.this).edit().putBoolean(key, on).apply();
+                Data.loadLabelMode(MainActivity.this);
                 if (widget) applyWidgets(); else refreshSummaries();
             }
         });

@@ -374,7 +374,13 @@ public final class Data {
     /** Підписувати на смузі лише час увімкнення/вимкнення (інакше — кожні 3 години). */
     public static volatile boolean labelSwitches = true;
 
-    public static void loadLabelMode(Context c) { labelSwitches = !"hours".equals(cfg(c).getString("bar_labels", "switch")); }
+    /** Показувати тривалість блоків усередині смуги. */
+    public static volatile boolean showDurations = true;
+
+    public static void loadLabelMode(Context c) {
+        labelSwitches = !"hours".equals(cfg(c).getString("bar_labels", "switch"));
+        showDurations = cfg(c).getBoolean("bar_dur", true);
+    }
 
     /** cols — {світло є, нема, невідомо, підписи, «зараз»} або null для стандартних кольорів. */
     public static Bitmap drawSlots(String slots, long start, boolean markNow, int w, int h, boolean light, int labelPx, int[] cols) {
@@ -414,6 +420,40 @@ public final class Data {
                 p.setColor(midnightMark ? acc : txt);
                 float tx = Math.min(Math.max(x, labelPx * 0.6f), w - labelPx * 0.6f);
                 cv.drawText(midnightMark ? "0" : String.valueOf(hr == 0 && i == 48 ? 24 : hr), tx, h - 2, p);
+            }
+        }
+        // Тривалість кожного блоку («3 год», «2,5 год») — всередині смуги, якщо вміщується.
+        if (showDurations && slots != null && slots.length() == 48) {
+            float ts = Math.min(barH * 0.5f, Math.max(labelPx, barH * 0.3f) * 1.05f);
+            if (ts >= 7 && ts >= labelPx * 0.75f && barH >= ts + 4) {
+                Paint dp = new Paint(Paint.ANTI_ALIAS_FLAG);
+                dp.setTextSize(ts);
+                dp.setTextAlign(Paint.Align.CENTER);
+                dp.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+                int on = cols != null ? cols[0] : Color.rgb(67, 160, 71);
+                int off = cols != null ? cols[1] : light ? Color.rgb(205, 205, 210) : Color.rgb(55, 55, 60);
+                int i = 0;
+                while (i < 48) {
+                    char ch = slots.charAt(i);
+                    int j = i;
+                    while (j < 48 && slots.charAt(j) == ch) j++;
+                    boolean whole = i > 0 && j < 48;              // блоки біля країв обрізані — не підписуємо
+                    if (whole && (ch == '1' || ch == '2')) {
+                        int halves = j - i;
+                        String full = (halves % 2 == 0 ? String.valueOf(halves / 2) : (halves / 2) + ",5") + " год";
+                        String shrt = (halves % 2 == 0 ? String.valueOf(halves / 2) : (halves / 2) + ",5") + "г";
+                        float bw = (j - i) * cw - 4;
+                        String lab = dp.measureText(full) <= bw ? full : dp.measureText(shrt) <= bw ? shrt : null;
+                        if (lab != null) {
+                            int bgc = ch == '1' ? on : off;
+                            double lum = (0.299 * Color.red(bgc) + 0.587 * Color.green(bgc) + 0.114 * Color.blue(bgc)) / 255.0;
+                            dp.setColor(lum > 0.6 ? Color.argb(200, 0, 0, 0) : Color.argb(220, 255, 255, 255));
+                            float cx = (i + j) / 2f * cw;
+                            cv.drawText(lab, cx, barH / 2f + ts * 0.36f, dp);
+                        }
+                    }
+                    i = j;
+                }
             }
         }
         // Підписи лише там, де світло вмикають або вимикають (15:00, 16:30 …), без накладань.
