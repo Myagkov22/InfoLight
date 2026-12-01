@@ -54,6 +54,7 @@ public class MainActivity extends Activity {
     private EditText etToken;
     private Spinner spGroup, spOblast, spRaion, spRegion;
     private TextView tvAlertMode, tvBattery, tvMode;
+    private Button btnBatt;
     private String lastGroups = null, lastRegions = null;
     private List<String[]> regionItems = new ArrayList<String[]>();
     private final List<LinearLayout> bodies = new ArrayList<LinearLayout>();
@@ -244,7 +245,8 @@ public class MainActivity extends Activity {
         sw(f, "sleep_off", "Оновлювати лише при розблокуванні", false);
         f.addView(hint("Поки екран вимкнений — жодних запитів. Попередження за 30 хв до відключення приходить усе одно, а тривога — після розблокування."));
         tvBattery = hint(""); f.addView(tvBattery);
-        f.addView(btn("Дозволити роботу у фоні", new View.OnClickListener() { public void onClick(View v) { askBattery(); }}));
+        btnBatt = btn("Дозволити роботу у фоні", new View.OnClickListener() { public void onClick(View v) { askBattery(); }});
+        f.addView(btnBatt);
 
         // 7 Оформлення
         LinearLayout lk = section(l, "🖌", "Оформлення застосунку"); sLook = lastSummary;
@@ -387,7 +389,8 @@ public class MainActivity extends Activity {
         String mode = "Перевіряється: " + Data.alertWhere(this, false) + " · кожні " + (MonitorService.alertEvery(this) / 1000) + " с";
         if (!tok && Data.aRaion(this).length() > 0) mode += "\nБез токена — лише по області.";
         tvAlertMode.setText(mode);
-        tvBattery.setText(ib ? "✅ Дозволено" : "⚠ Оптимізація батареї увімкнена");
+        tvBattery.setText(ib ? "✅ Роботу у фоні дозволено" : "⚠ Оптимізація батареї увімкнена");
+        btnBatt.setVisibility(ib ? View.GONE : View.VISIBLE);   // кнопка лише коли ще не дозволено
     }
 
     android.graphics.Bitmap appBar(String slots, boolean now, int w) {
@@ -678,7 +681,11 @@ public class MainActivity extends Activity {
         b.setTextColor(cText);
         b.setBackground(round(lightApp ? Color.rgb(232, 234, 238) : Color.rgb(44, 45, 50), 12));
         b.setOnClickListener(cl);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 40 * dp);
+        b.setMinHeight(44 * dp);
+        b.setMinimumHeight(44 * dp);
+        b.setPadding(12 * dp, 8 * dp, 12 * dp, 8 * dp);   // висота під текст — і з великим шрифтом системи
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = 6 * dp;
         b.setLayoutParams(lp);
         return b;
     }
