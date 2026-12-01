@@ -128,7 +128,9 @@ public final class Widgets {
             v.setTextViewText(R.id.tv_total, off);
             v.setTextColor(R.id.tv_total, fg2);
             boolean sB = sP && Data.opt(c, "show_bar");
-            setBar(c, v, sB, light, opts, false, "fill".equals(Data.barSize(c)) ? stripBar(c, opts, light) : null);
+            String bs = Data.barSize(c);
+            if ("thin".equals(bs)) setBar(c, v, sB, light, opts, false, null);
+            else setBar(c, v, sB, light, opts, true, "fill".equals(bs) ? stripBar(c, opts, light) : stripBarMid(c, opts, light));
         } else {
             v.setTextViewText(R.id.tv_alert, Data.alertShort(c));
             v.setTextViewText(R.id.tv_power, Data.powerShort(c));
@@ -184,5 +186,31 @@ public final class Widgets {
         if (o != null && o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) > 0) wDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
         int wPx = Math.min(1080, (int) ((wDp - 20) * d));
         return Data.drawSlots(slots, Data.midnight(System.currentTimeMillis()), false, wPx, (int) (12 * d), light, 0, Data.widgetBarColors(c));
+    }
+
+    /**
+     * «Середня» смуга 4×1: займає все вільне місце віджета (рядок тексту — вгорі, підписи — внизу),
+     * а сама смуга трохи вища, ніж раніше, але не більше ~30 dp.
+     */
+    static android.graphics.Bitmap stripBarMid(Context c, android.os.Bundle o, boolean light) {
+        float d = c.getResources().getDisplayMetrics().density;
+        int wDp = 300, hDp = 70;
+        if (o != null) {
+            int mw = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+            int mh = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
+            if (mw > 0) wDp = mw;
+            if (mh > 0) hDp = mh;
+        }
+        int availDp = Math.max(36, hDp - 7 - 19 - 3);    // відступи + рядок тексту + проміжок
+        int labDp = 13;
+        int barDp = Math.max(16, Math.min(30, availDp - labDp - 6));
+        int wPx = Math.min(1080, (int) ((wDp - 16) * d));
+        android.graphics.Bitmap inner = Data.mainBar(c, wPx, (int) ((barDp + labDp + 2) * d), light, (int) (labDp * d));
+        int outH = (int) (availDp * d);
+        if (outH <= inner.getHeight()) return inner;
+        android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(wPx, outH, android.graphics.Bitmap.Config.ARGB_8888);
+        float top = (outH - inner.getHeight()) * 0.4f;   // смуга трохи нижче тексту, підписи ближче до низу
+        new android.graphics.Canvas(out).drawBitmap(inner, 0, top, null);
+        return out;
     }
 }
