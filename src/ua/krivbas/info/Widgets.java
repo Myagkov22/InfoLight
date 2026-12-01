@@ -43,7 +43,7 @@ public final class Widgets {
         int wDp = 300;
         if (o != null && o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) > 0) wDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
         boolean thin = "thin".equals(size);
-        int barDp = thin ? 10 : 18, labDp = thin ? 9 : 10;
+        int barDp = thin ? 10 : 18, labDp = thin ? 11 : 13;
         int wPx = Math.min(1080, (int) ((wDp - 18) * d));
         v.setImageViewBitmap(R.id.iv_bar_fixed, Data.mainBar(c, wPx,
                 (int) ((barDp + labDp + 2) * d), light, (int) (labDp * d)));
@@ -107,7 +107,8 @@ public final class Widgets {
 
         if (kind == FULL) {
             v.setTextViewText(R.id.tv_alert, Data.alertLine(c));
-            v.setTextViewText(R.id.tv_power, Data.powerLine(c));
+            String off = Data.offToday(c);
+            v.setTextViewText(R.id.tv_power, Data.powerLine(c) + (off.length() > 0 ? " · " + off : ""));
             boolean sB = sP && Data.opt(c, "show_bar");
             String tm = sB && Data.opt(c, "show_tomorrow") && !Data.rollingActive(c) ? Data.tomorrowSlots(c) : null;
             setBar(c, v, sB, light, opts, true, fullBar(c, opts, light, sA, Data.opt(c, "show_updated"), tm != null));
@@ -121,10 +122,14 @@ public final class Widgets {
             v.setTextColor(R.id.tv_updated, fg2);
             v.setTextViewText(R.id.tv_updated, Data.updatedLine(c));
         } else if (kind == STRIP) {
-            v.setTextViewText(R.id.tv_alert, Data.alertShort(c));
+            v.setTextViewText(R.id.tv_alert, Data.alertTiny(c));
             String ps = Data.powerShort(c);
             String g = Data.group(c);
             v.setTextViewText(R.id.tv_power, ps + (g.length() > 0 ? " · гр. " + g : ""));
+            String off = Data.offToday(c);
+            vis(v, R.id.tv_total, sP && off.length() > 0);
+            v.setTextViewText(R.id.tv_total, off);
+            v.setTextColor(R.id.tv_total, fg2);
             boolean sB = sP && Data.opt(c, "show_bar");
             setBar(c, v, sB, light, opts, false, "fill".equals(Data.barSize(c)) ? stripBar(c, opts, light) : null);
         } else {
@@ -157,7 +162,7 @@ public final class Widgets {
         int barDp = Math.max(26, Math.min(160, hDp - used - 6));
         int wPx = Math.min(1080, (int) ((wDp - 20) * d));
         int hPx = (int) (barDp * d);
-        int labelPx = (int) (Math.min(14, Math.max(10, barDp * 0.28f)) * d);
+        int labelPx = (int) (Math.min(16, Math.max(12, barDp * 0.3f)) * d);
         return Data.mainBar(c, wPx, hPx, light, labelPx);
     }
 
@@ -172,7 +177,7 @@ public final class Widgets {
         }
         int barDp = Math.max(16, Math.min(120, hDp - 9 - 18 - 3));
         int wPx = Math.min(1080, (int) ((wDp - 16) * d));
-        int labelPx = (int) (Math.min(11, Math.max(8, barDp * 0.33f)) * d);
+        int labelPx = (int) (Math.min(14, Math.max(11, barDp * 0.36f)) * d);
         return Data.mainBar(c, wPx, (int) (barDp * d), light, labelPx);
     }
 

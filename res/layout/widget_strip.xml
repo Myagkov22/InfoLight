@@ -49,6 +49,16 @@
             android:ellipsize="end"
             android:text="" />
 
+        <TextView android:id="@+id/tv_total"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="6dp"
+            android:textColor="#99FFFFFF"
+            android:textSize="12sp"
+            android:maxLines="1"
+            android:visibility="gone"
+            android:text="" />
+
     </LinearLayout>
 
     <ImageView android:id="@+id/iv_bar"

@@ -402,7 +402,7 @@ public final class Data {
         }
         int txt = cols != null ? cols[3] : light ? Color.argb(170, 0, 0, 0) : Color.argb(170, 255, 255, 255);
         int acc = cols != null ? cols[4] : light ? Color.rgb(230, 120, 0) : Color.rgb(255, 202, 40);
-        p.setTextSize(Math.max(1, labelPx) * 0.85f);
+        p.setTextSize(Math.max(1, labelPx) * 0.95f);
         p.setTextAlign(Paint.Align.CENTER);
         Calendar t = Calendar.getInstance();
         boolean sw = labelSwitches && slots != null && slots.length() == 48;
@@ -494,6 +494,24 @@ public final class Data {
         if ("P".equals(s)) return "⚠️ Часткова" + (since > 0 ? " " + hm(since) : "");
         if ("N".equals(s)) return "✅ Тиша";
         return "… Тривога";
+    }
+
+    /** «без світла 10 год» за сьогоднішнім графіком (порожньо, якщо відключень немає). */
+    public static String offToday(Context c) {
+        double h = power(c).offHoursToday;
+        if (h <= 0) return "";
+        String n = h == Math.floor(h) ? String.valueOf((int) h) : String.valueOf((int) h) + ",5";
+        return "без світла " + n + " год";
+    }
+
+    /** Коротка тривога для смуги 4×1: «🚨 19:16» / «✅ Тиша». */
+    public static String alertTiny(Context c) {
+        String s = st(c).getString("alert", "?");
+        long since = st(c).getLong("alert_since", 0);
+        if ("A".equals(s)) return "🚨 " + (since > 0 ? hm(since) : "Тривога");
+        if ("P".equals(s)) return "⚠️ " + (since > 0 ? hm(since) : "Часткова");
+        if ("N".equals(s)) return "✅ Тиша";
+        return "…";
     }
 
     public static String powerShort(Context c) {
