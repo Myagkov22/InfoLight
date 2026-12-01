@@ -201,9 +201,9 @@ public final class Widgets {
             if (mw > 0) wDp = mw;
             if (mh > 0) hDp = mh;
         }
-        int availDp = Math.max(36, hDp - 7 - 19 - 3);    // відступи + рядок тексту + проміжок
+        int availDp = Math.max(34, hDp - 12 - 19 - 3);   // відступи + рядок тексту + проміжок
         int labDp = 13;
-        int barDp = Math.max(16, Math.min(30, availDp - labDp - 6));
+        int barDp = Math.max(16, Math.min(25, availDp - labDp - 6));
         int wPx = Math.min(1080, (int) ((wDp - 16) * d));
         android.graphics.Bitmap inner = Data.mainBar(c, wPx, (int) ((barDp + labDp + 2) * d), light, (int) (labDp * d));
         int outH = (int) (availDp * d);
