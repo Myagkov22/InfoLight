@@ -135,9 +135,26 @@ public class MainActivity extends Activity {
         chips(bWidgets, new String[]{"Час увімк./вимк.", "Кожні 3 год"}, new String[]{"switch", "hours"}, "bar_labels", "switch",
                 new Runnable() { public void run() { Data.loadLabelMode(MainActivity.this); applyWidgets(); }});
         Switch durSw = sw(bWidgets, "bar_dur", "Тривалість світла/відключення на смузі", true);
-        sub(bWidgets, "Товщина смуги у віджеті 4×1");
-        chips(bWidgets, new String[]{"Тонка", "Середня", "На все місце"}, new String[]{"thin", "mid", "fill"}, "bar_size", "mid",
-                new Runnable() { public void run() { applyWidgets(); }});
+        final TextView hLbl = tv("", 12, true, cAccent);
+        hLbl.setPadding(0, 12 * dp, 0, 0);
+        bWidgets.addView(hLbl);
+        final android.widget.SeekBar sb = new android.widget.SeekBar(this);
+        final int H_MIN = 10, H_MAX = 60;
+        sb.setMax(H_MAX - H_MIN);
+        sb.setProgress(Data.barHeight(this) - H_MIN);
+        hLbl.setText("Висота смуги графіка: " + Data.barHeight(this) + " dp");
+        sb.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(android.widget.SeekBar b, int p, boolean user) {
+                hLbl.setText("Висота смуги графіка: " + (p + H_MIN) + " dp");
+            }
+            public void onStartTrackingTouch(android.widget.SeekBar b) { }
+            public void onStopTrackingTouch(android.widget.SeekBar b) {
+                Data.cfg(MainActivity.this).edit().putInt("bar_h", b.getProgress() + H_MIN).apply();
+                applyWidgets();
+            }
+        });
+        bWidgets.addView(sb);
+        bWidgets.addView(hint("Для обох віджетів. Якщо місця менше — смуга займе стільки, скільки вміщується."));
         sub(bWidgets, "Час перемикання світла");
         chips(bWidgets, new String[]{"о 22:00", "через 1 год 15 хв"}, new String[]{"at", "left"}, "time_fmt", "at",
                 new Runnable() { public void run() { applyWidgets(); }});

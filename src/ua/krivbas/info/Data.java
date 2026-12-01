@@ -102,6 +102,9 @@ public final class Data {
         return local.equals(p.getString("date_today", "")) && hasData(tm) ? tm : null;
     }
 
+    /** Висота смуги графіка у віджетах, dp (налаштовується повзунком). */
+    public static int barHeight(Context c) { return cfg(c).getInt("bar_h", 25); }
+
     public static String barSize(Context c) { return cfg(c).getString("bar_size", "mid"); }
 
     public static boolean opt(Context c, String key) { return cfg(c).getBoolean(key, true); }

@@ -128,9 +128,7 @@ public final class Widgets {
             v.setTextViewText(R.id.tv_total, off);
             v.setTextColor(R.id.tv_total, fg2);
             boolean sB = sP && Data.opt(c, "show_bar");
-            String bs = Data.barSize(c);
-            if ("thin".equals(bs)) setBar(c, v, sB, light, opts, false, null);
-            else setBar(c, v, sB, light, opts, true, "fill".equals(bs) ? stripBar(c, opts, light) : stripBarMid(c, opts, light));
+            setBar(c, v, sB, light, opts, true, stripBarMid(c, opts, light));
         } else {
             v.setTextViewText(R.id.tv_alert, Data.alertShort(c));
             v.setTextViewText(R.id.tv_power, Data.powerShort(c));
@@ -158,11 +156,16 @@ public final class Widgets {
         if (sA) used += 26;
         if (sU) used += 14;
         if (sT) used += 27;                   // «завтра» + тонка смуга
-        int barDp = Math.max(26, Math.min(160, hDp - used - 6));
+        int availDp = Math.max(26, Math.min(160, hDp - used - 6));
+        int labDp = 13;
+        int barDp = Math.max(10, Math.min(Data.barHeight(c), availDp - labDp - 2));   // висота з налаштувань
         int wPx = Math.min(1080, (int) ((wDp - 20) * d));
-        int hPx = (int) (barDp * d);
-        int labelPx = (int) (Math.min(16, Math.max(12, barDp * 0.3f)) * d);
-        return Data.mainBar(c, wPx, hPx, light, labelPx);
+        android.graphics.Bitmap inner = Data.mainBar(c, wPx, (int) ((barDp + labDp + 2) * d), light, (int) (labDp * d));
+        int outH = (int) (availDp * d);
+        if (outH <= inner.getHeight()) return inner;
+        android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(wPx, outH, android.graphics.Bitmap.Config.ARGB_8888);
+        new android.graphics.Canvas(out).drawBitmap(inner, 0, (outH - inner.getHeight()) * 0.4f, null);
+        return out;
     }
 
     static android.graphics.Bitmap stripBar(Context c, android.os.Bundle o, boolean light) {
@@ -203,7 +206,7 @@ public final class Widgets {
         }
         int availDp = Math.max(34, hDp - 12 - 19 - 3);   // відступи + рядок тексту + проміжок
         int labDp = 13;
-        int barDp = Math.max(16, Math.min(25, availDp - labDp - 6));
+        int barDp = Math.max(10, Math.min(Data.barHeight(c), availDp - labDp - 6));   // висота з налаштувань
         int wPx = Math.min(1080, (int) ((wDp - 16) * d));
         android.graphics.Bitmap inner = Data.mainBar(c, wPx, (int) ((barDp + labDp + 2) * d), light, (int) (labDp * d));
         int outH = (int) (availDp * d);
