@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
     private TextView sWidgets, sNotif, sPower, sAlert, sBg, sLook;
     private LinearLayout bWidgets;
     // поля
-    private FrameLayout pvFull, pvStrip, pvCompact, pvMini;
+    private FrameLayout pvFull, pvStrip;
     private EditText etToken;
     private Spinner spGroup, spOblast, spRaion, spRegion;
     private TextView tvAlertMode, tvBattery, tvMode;
@@ -149,8 +149,6 @@ public class MainActivity extends Activity {
         sub(bWidgets, "Превʼю");
         pvFull = preview(bWidgets, "Повний 4×2", -1, 160);
         pvStrip = preview(bWidgets, "Смуга 4×1", -1, 62);
-        pvCompact = preview(bWidgets, "Рядок 4×1", -1, 54);
-        pvMini = preview(bWidgets, "Міні 2×2", 150, 150);
 
         // 1 Сповіщення
         LinearLayout n = section(l, "🔔", "Сповіщення"); sNotif = lastSummary;
@@ -311,7 +309,7 @@ public class MainActivity extends Activity {
     void renderPreviews() {
         if (bWidgets.getVisibility() != View.VISIBLE) return;
         put(pvFull, Widgets.FULL); put(pvStrip, Widgets.STRIP);
-        put(pvCompact, Widgets.COMPACT); put(pvMini, Widgets.MINI);
+
     }
 
     void put(FrameLayout box, int kind) {

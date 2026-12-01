@@ -366,9 +366,9 @@ public final class Data {
             String all = today + tm;
             int idx = (int) ((now - day0) / 1800000L) - 4;   // 2 години = 4 клітинки
             idx = Math.max(0, Math.min(48, idx));
-            return drawSlots(all.substring(idx, idx + 48), day0 + idx * 1800000L, true, w, h, light, labelPx, cols);
+            return drawSlots(all.substring(idx, idx + 48), day0 + idx * 1800000L, true, w, h, light, labelPx, cols, all, idx);
         }
-        return drawSlots(today, day0, true, w, h, light, labelPx, cols);
+        return drawSlots(today, day0, true, w, h, light, labelPx, cols, today, 0);
     }
 
     /** true, якщо головна смуга зараз у ковзному режимі (тоді окрема смуга «завтра» не потрібна). */
@@ -394,6 +394,15 @@ public final class Data {
 
     /** cols — {світло є, нема, невідомо, підписи, «зараз»} або null для стандартних кольорів. */
     public static Bitmap drawSlots(String slots, long start, boolean markNow, int w, int h, boolean light, int labelPx, int[] cols) {
+        return drawSlots(slots, start, markNow, w, h, light, labelPx, cols, null, 0);
+    }
+
+    /**
+     * ctx/ctxOff — ширший графік (сьогодні або сьогодні+завтра) і позиція вікна в ньому:
+     * так тривалість крайніх блоків рахується до 00:00 / 24:00, а не до краю смуги.
+     */
+    public static Bitmap drawSlots(String slots, long start, boolean markNow, int w, int h, boolean light, int labelPx, int[] cols,
+                                   String ctx, int ctxOff) {
         w = Math.max(48, w);
         h = Math.max(labelPx + 6, h);
         int barH = labelPx > 0 ? h - labelPx - 2 : h;
@@ -463,9 +472,14 @@ public final class Data {
                     char ch = slots.charAt(i);
                     int j = i;
                     while (j < 48 && slots.charAt(j) == ch) j++;
-                    boolean whole = i > 0 && j < 48;              // блоки біля країв обрізані — не підписуємо
-                    if (whole && (ch == '1' || ch == '2')) {
-                        int halves = j - i;
+                    if (ch == '1' || ch == '2') {
+                        // межі блоку в повному графіку: до 00:00 зліва і до 24:00 (кінця відомих даних) справа
+                        String cx0 = ctx != null ? ctx : slots;
+                        int cOff = ctx != null ? ctxOff : 0;
+                        int s0 = cOff + i, e0 = cOff + j;
+                        while (s0 > 0 && cx0.charAt(s0 - 1) == ch) s0--;
+                        while (e0 < cx0.length() && cx0.charAt(e0) == ch) e0++;
+                        int halves = e0 - s0;
                         String full = (halves % 2 == 0 ? String.valueOf(halves / 2) : (halves / 2) + ",5") + " год";
                         String shrt = (halves % 2 == 0 ? String.valueOf(halves / 2) : (halves / 2) + ",5") + "г";
                         float bw = (j - i) * cw - 4;

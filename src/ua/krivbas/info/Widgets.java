@@ -13,13 +13,11 @@ import android.widget.RemoteViews;
 public final class Widgets {
     private Widgets() {}
 
-    public static final int FULL = 0, COMPACT = 1, MINI = 2, STRIP = 3;
+    public static final int FULL = 0, STRIP = 3;
 
     public static void updateAll(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         update(c, m, InfoWidget.class, FULL);
-        update(c, m, CompactWidget.class, COMPACT);
-        update(c, m, MiniWidget.class, MINI);
         update(c, m, StripWidget.class, STRIP);
     }
 
@@ -71,14 +69,13 @@ public final class Widgets {
         int fg = pixel ? pw.fg : light ? Color.rgb(32, 33, 36) : Color.WHITE;
         int fg2 = pixel ? pw.fg2 : light ? Color.argb(140, 32, 33, 36) : Color.argb(150, 255, 255, 255);
 
-        int layout = kind == COMPACT ? R.layout.widget_compact : kind == MINI ? R.layout.widget_mini
-                : kind == STRIP ? R.layout.widget_strip : R.layout.widget;
+        int layout = kind == STRIP ? R.layout.widget_strip : R.layout.widget;
         RemoteViews v = new RemoteViews(c.getPackageName(), layout);
         if (pixel) {
             v.setInt(R.id.root, "setBackgroundResource", 0);
             vis(v, R.id.iv_bg, true);
             float d = c.getResources().getDisplayMetrics().density;
-            int wDp = kind == MINI ? 140 : 320, hDp = kind == FULL ? 150 : kind == MINI ? 140 : 60;
+            int wDp = 320, hDp = kind == FULL ? 150 : 60;
             if (opts != null) {
                 if (opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) > 0) wDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
                 if (opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) > 0) hDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
