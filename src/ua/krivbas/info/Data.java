@@ -146,6 +146,7 @@ public final class Data {
             body = body.replace("\"", "");
             status = body.startsWith("A") ? "A" : body.startsWith("P") ? "P" : "N";
             e.putString("alert_src", "raion");
+            e.putLong("alert_changed", 0);   // IoT-відповідь не містить часу початку
         } else {
             JSONObject j = new JSONObject(get(URL_UBILLING));
             String key = aOblast(c).equals("м. Севастополь") ? "Севастополь" : aOblast(c);
@@ -153,6 +154,13 @@ public final class Data {
             if (s == null) throw new Exception("для «" + aOblast(c) + "» без токена даних немає");
             status = s.optBoolean("alertnow", false) ? "A" : "N";
             e.putString("alert_src", "oblast");
+            long ch = 0;
+            try {
+                java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
+                f.setTimeZone(java.util.TimeZone.getTimeZone("Europe/Kiev"));
+                ch = f.parse(s.optString("changed", "")).getTime();
+            } catch (Exception ignored) { }
+            e.putLong("alert_changed", ch);   // коли саме почалась/закінчилась тривога за джерелом
         }
         e.putLong("alert_checked", System.currentTimeMillis()).apply();
         return status;
@@ -371,6 +379,8 @@ public final class Data {
         return drawSlots(slots, start, markNow, w, h, light, labelPx, null);
     }
 
+    static double lum(int c) { return (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255.0; }
+
     /** Підписувати на смузі лише час увімкнення/вимкнення (інакше — кожні 3 години). */
     public static volatile boolean labelSwitches = true;
 
@@ -422,6 +432,22 @@ public final class Data {
                 cv.drawText(midnightMark ? "0" : String.valueOf(hr == 0 && i == 48 ? 24 : hr), tx, h - 2, p);
             }
         }
+        // Позначка «зараз»: яскрава, з темним обведенням — щоб не зливалася з будь-якою темою.
+        if (markNow) {
+            float x = (System.currentTimeMillis() - start) / 86400000f * w;
+            if (x >= 0 && x <= w) {
+                int mc = acc;
+                int on0 = cols != null ? cols[0] : Color.rgb(67, 160, 71);
+                float[] hsv = new float[3];
+                Color.colorToHSV(mc, hsv);
+                if (hsv[1] < 0.45f || Math.abs(lum(mc) - lum(on0)) < 0.25) mc = light ? Color.rgb(230, 81, 0) : Color.rgb(255, 179, 0);
+                float mw = Math.max(2.5f, w / 200f);
+                p.setColor(light ? Color.argb(200, 255, 255, 255) : Color.argb(220, 0, 0, 0));
+                cv.drawRoundRect(new android.graphics.RectF(x - mw - 2, -1, x + mw + 2, barH + 1), mw + 2, mw + 2, p);
+                p.setColor(mc);
+                cv.drawRoundRect(new android.graphics.RectF(x - mw, 0, x + mw, barH), mw, mw, p);
+            }
+        }
         // Тривалість кожного блоку («3 год», «2,5 год») — всередині смуги, якщо вміщується.
         if (showDurations && slots != null && slots.length() == 48) {
             float ts = Math.min(barH * 0.58f, Math.max(labelPx, 1) * 1.05f);
@@ -449,6 +475,13 @@ public final class Data {
                             double lum = (0.299 * Color.red(bgc) + 0.587 * Color.green(bgc) + 0.114 * Color.blue(bgc)) / 255.0;
                             dp.setColor(lum > 0.6 ? Color.argb(200, 0, 0, 0) : Color.argb(220, 255, 255, 255));
                             float cx = (i + j) / 2f * cw;
+                            int tc = dp.getColor();
+                            dp.setStyle(Paint.Style.STROKE);
+                            dp.setStrokeWidth(Math.max(2f, ts * 0.18f));
+                            dp.setColor(bgc);
+                            cv.drawText(lab, cx, barH / 2f + ts * 0.36f, dp);   // обведення кольором блоку
+                            dp.setStyle(Paint.Style.FILL);
+                            dp.setColor(tc);
                             cv.drawText(lab, cx, barH / 2f + ts * 0.36f, dp);
                         }
                     }
@@ -473,14 +506,6 @@ public final class Data {
                 cv.drawRect(x - 0.75f, barH, x + 0.75f, barH + Math.max(2, labelPx * 0.2f), p);
                 cv.drawText(lab, tx, h - 2, p);
                 lastRight = tx + tw / 2f;
-            }
-        }
-        if (markNow) {
-            float x = (System.currentTimeMillis() - start) / 86400000f * w;
-            if (x >= 0 && x <= w) {
-                p.setColor(acc);
-                float mw = Math.max(2f, w / 240f);
-                cv.drawRect(x - mw, 0, x + mw, barH, p);
             }
         }
         return bm;

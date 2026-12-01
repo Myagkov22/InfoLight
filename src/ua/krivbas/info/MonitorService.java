@@ -169,8 +169,11 @@ public class MonitorService extends Service {
                 boolean oldOn = "A".equals(old) || "P".equals(old);
                 boolean newOn = "A".equals(nw) || "P".equals(nw);
                 SharedPreferences.Editor e = st.edit().putString("alert", nw).putString("alert_err", "");
+                long srcSince = Data.st(this).getLong("alert_changed", 0);
+                if (newOn && srcSince > 0 && srcSince <= now) e.putLong("alert_since", srcSince);   // точний час з джерела
                 if (newOn && !oldOn) {
-                    e.putLong("alert_since", now).apply();
+                    if (srcSince <= 0 || srcSince > now) e.putLong("alert_since", now);
+                    e.apply();
                     String where = Data.alertWhere(this, false);
                     Notif.show(this, Notif.ID_ALERT, Notif.CH_ALERT,
                             "A".equals(nw) ? "🚨 ПОВІТРЯНА ТРИВОГА" : "⚠️ Часткова тривога",
