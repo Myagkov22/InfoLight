@@ -424,8 +424,8 @@ public final class Data {
         }
         // Тривалість кожного блоку («3 год», «2,5 год») — всередині смуги, якщо вміщується.
         if (showDurations && slots != null && slots.length() == 48) {
-            float ts = Math.min(barH * 0.5f, Math.max(labelPx, barH * 0.3f) * 1.05f);
-            if (ts >= 7 && ts >= labelPx * 0.75f && barH >= ts + 4) {
+            float ts = Math.min(barH * 0.58f, Math.max(labelPx, 1) * 1.05f);
+            if (ts >= 7 && ts >= labelPx * 0.6f && barH >= ts + 3) {   // у тонкій смузі не вміщується — пропускаємо
                 Paint dp = new Paint(Paint.ANTI_ALIAS_FLAG);
                 dp.setTextSize(ts);
                 dp.setTextAlign(Paint.Align.CENTER);
