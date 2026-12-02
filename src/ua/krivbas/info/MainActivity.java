@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
     private TextView sWidgets, sNotif, sPower, sAlert, sBg, sLook;
     private LinearLayout bWidgets;
     // поля
-    private FrameLayout pvFull, pvStrip;
+    private FrameLayout pvFull, pvStrip, pvDial;
     private EditText etToken;
     private Spinner spGroup, spOblast, spRaion, spRegion;
     private TextView tvAlertMode, tvBattery, tvMode;
@@ -168,6 +168,12 @@ public class MainActivity extends Activity {
         sub(bWidgets, "Превʼю");
         pvFull = preview(bWidgets, "Повний 4×2", -1, 160);
         pvStrip = preview(bWidgets, "Смуга 4×1", -1, 62);
+        sub(bWidgets, "Коло 2×2 — стиль");
+        chips(bWidgets, new String[]{"A · Доба", "B · Перемикання", "C · Сьогодні+завтра", "D · Стрілка"},
+                new String[]{"A", "B", "C", "D"}, "dial_style", "A", new Runnable() { public void run() { applyWidgets(); }});
+        chips(bWidgets, new String[]{"Сегменти", "Суцільні дуги"}, new String[]{"seg", "solid"}, "dial_arcs", "seg",
+                new Runnable() { public void run() { applyWidgets(); }});
+        pvDial = preview(bWidgets, "Коло 2×2", 170, 170);
 
         // 1 Сповіщення
         LinearLayout n = section(l, "🔔", "Сповіщення"); sNotif = lastSummary;
@@ -328,7 +334,7 @@ public class MainActivity extends Activity {
 
     void renderPreviews() {
         if (bWidgets.getVisibility() != View.VISIBLE) return;
-        put(pvFull, Widgets.FULL); put(pvStrip, Widgets.STRIP);
+        put(pvFull, Widgets.FULL); put(pvStrip, Widgets.STRIP); put(pvDial, Widgets.DIAL);
 
     }
 

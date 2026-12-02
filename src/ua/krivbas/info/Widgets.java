@@ -13,12 +13,13 @@ import android.widget.RemoteViews;
 public final class Widgets {
     private Widgets() {}
 
-    public static final int FULL = 0, STRIP = 3;
+    public static final int FULL = 0, STRIP = 3, DIAL = 4;
 
     public static void updateAll(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         update(c, m, InfoWidget.class, FULL);
         update(c, m, StripWidget.class, STRIP);
+        update(c, m, DialWidget.class, DIAL);
     }
 
     static void update(Context c, AppWidgetManager m, Class<?> cls, int kind) {
@@ -61,6 +62,7 @@ public final class Widgets {
 
     /** Будує RemoteViews; використовується і для віджетів, і для превʼю в налаштуваннях. */
     public static RemoteViews build(Context c, int kind, android.os.Bundle opts) {
+        if (kind == DIAL) return buildDial(c, opts);
         Data.loadLabelMode(c);
         String theme = Data.theme(c);
         boolean pixel = "pixel".equals(theme);
@@ -218,5 +220,26 @@ public final class Widgets {
         float top = (outH - inner.getHeight()) * 0.4f;   // смуга трохи нижче тексту, підписи ближче до низу
         new android.graphics.Canvas(out).drawBitmap(inner, 0, top, null);
         return out;
+    }
+
+    static RemoteViews buildDial(Context c, android.os.Bundle o) {
+        float d = c.getResources().getDisplayMetrics().density;
+        int wDp = 160, hDp = 160;
+        if (o != null) {
+            if (o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) > 0) wDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+            if (o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) > 0) hDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
+        }
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_dial);
+        v.setImageViewBitmap(R.id.iv_dial, Dial.render(c, (int) (wDp * d), (int) (hDp * d)));
+        Intent open = new Intent(c, MainActivity.class);
+        open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(c, 14, open,
+                PendingIntent.FLAG_UPDATE_CURRENT | 0x04000000));
+        return v;
+    }
+
+    static boolean hasDial(Context c) {
+        int[] ids = AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c, DialWidget.class));
+        return ids != null && ids.length > 0;
     }
 }

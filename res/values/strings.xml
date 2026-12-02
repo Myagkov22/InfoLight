@@ -3,4 +3,5 @@
     <string name="app_name">InfoLight</string>
     <string name="widget_name">InfoLight · Повний</string>
     <string name="widget_strip_name">InfoLight · Смуга з графіком</string>
+    <string name="widget_dial_name">InfoLight · Коло 2×2</string>
 </resources>

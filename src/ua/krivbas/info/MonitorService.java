@@ -223,7 +223,7 @@ public class MonitorService extends Service {
     String widgetSig() {
         SharedPreferences st = Data.st(this);
         long now = System.currentTimeMillis();
-        long step = Data.countdown(this) ? 60000L : 1800000L;   // відлік — щохвилини, інакше — щопівгодини
+        long step = Data.countdown(this) || Widgets.hasDial(this) ? 60000L : 1800000L;   // коло показує хвилини   // відлік — щохвилини, інакше — щопівгодини
         return st.getString("alert", "") + st.getLong("alert_since", 0) + "|" + st.getString("today", "")
                 + st.getString("tomorrow", "") + st.getString("date_today", "") + "|" + Data.group(this)
                 + st.getString("sched_err", "") + "|" + Pal.widget(this).bg + "|" + (now / step) + "|" + st.getLong("alert_checked", 0) / 600000L;

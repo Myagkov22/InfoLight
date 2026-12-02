@@ -1,0 +1,264 @@
+package ua.krivbas.info;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+
+import java.util.Calendar;
+
+/** Круглий віджет 2×2: доба по колу (стилі A–D), малюється однією картинкою. */
+public final class Dial {
+    private Dial() {}
+
+    public static String style(Context c) { return Data.cfg(c).getString("dial_style", "A"); }
+    public static boolean solid(Context c) { return "solid".equals(Data.cfg(c).getString("dial_arcs", "seg")); }
+
+    static float ang(float hour) { return -90f + hour * 15f; }
+
+    /** Кольори: {фон, текст, другорядний текст, світло є, нема, невідомо, «зараз»}. */
+    static int[] colors(Context c) {
+        String th = Data.theme(c);
+        if ("pixel".equals(th)) {
+            Pal.W p = Pal.widget(c);
+            return new int[]{p.bg, p.fg, p.fg2, p.on, p.off, p.unk, nowColor(p.now, p.on, p.light)};
+        }
+        boolean light = "light".equals(th);
+        int bg;
+        if (light) bg = Color.argb(242, 255, 255, 255);
+        else if ("clear".equals(th)) bg = Color.argb(89, 0, 0, 0);
+        else if ("amoled".equals(th)) bg = Color.BLACK;
+        else if ("navy".equals(th)) bg = Color.argb(240, 18, 28, 51);
+        else if ("graphite".equals(th)) bg = Color.argb(242, 48, 50, 54);
+        else if ("forest".equals(th)) bg = Color.argb(240, 20, 42, 32);
+        else bg = Color.argb(230, 32, 33, 36);
+        int fg = light ? Color.rgb(32, 33, 36) : Color.WHITE;
+        int fg2 = light ? Color.argb(150, 32, 33, 36) : Color.argb(160, 255, 255, 255);
+        int on = Color.rgb(67, 160, 71);
+        int off = light ? Color.rgb(205, 205, 210) : Color.rgb(70, 70, 76);
+        int unk = light ? Color.rgb(235, 235, 238) : Color.rgb(110, 110, 110);
+        return new int[]{bg, fg, fg2, on, off, unk, light ? Color.rgb(230, 81, 0) : Color.rgb(255, 179, 0)};
+    }
+
+    static int nowColor(int c, int on, boolean light) {
+        float[] hsv = new float[3];
+        Color.colorToHSV(c, hsv);
+        if (hsv[1] < 0.45f || Math.abs(Data.lum(c) - Data.lum(on)) < 0.25) return light ? Color.rgb(230, 81, 0) : Color.rgb(255, 179, 0);
+        return c;
+    }
+
+    /** Малює віджет розміром w×h пікселів. */
+    public static Bitmap render(Context c, int w, int h) {
+        w = Math.max(120, Math.min(1200, w));
+        h = Math.max(120, Math.min(1200, h));
+        int[] col = colors(c);
+        String st = style(c);
+        boolean solid = solid(c);
+        Bitmap bm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(bm);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        float S = Math.min(w, h);
+        float cx = w / 2f, cy = h / 2f;
+
+        // фон
+        String alert = Data.st(c).getString("alert", "?");
+        boolean alarm = "A".equals(alert) || "P".equals(alert);
+        p.setColor(col[0]);
+        float rad = Math.min(S * 0.22f, 28 * c.getResources().getDisplayMetrics().density);
+        cv.drawRoundRect(new RectF(0, 0, w, h), rad, rad, p);
+        if (alarm) {                         // під час тривоги — червона рамка
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(S * 0.022f);
+            p.setColor("A".equals(alert) ? Color.rgb(229, 57, 53) : Color.rgb(239, 108, 0));
+            float i = S * 0.011f;
+            cv.drawRoundRect(new RectF(i, i, w - i, h - i), rad - i, rad - i, p);
+            p.setStyle(Paint.Style.FILL);
+        }
+        // точка тривоги
+        int dotC = "A".equals(alert) ? Color.rgb(229, 57, 53) : "P".equals(alert) ? Color.rgb(239, 108, 0)
+                : "N".equals(alert) ? Color.rgb(67, 160, 71) : Color.rgb(120, 120, 120);
+        p.setColor(dotC);
+        cv.drawCircle(w - S * 0.1f, S * 0.1f, S * 0.032f, p);
+
+        String today = InfoWidget.currentDaySlots(c);
+        String tm = Data.tomorrowSlots(c);
+        Data.Power pw = Data.power(c);
+        long now = System.currentTimeMillis();
+        Calendar cal = Calendar.getInstance();
+        float nowH = cal.get(Calendar.HOUR_OF_DAY) + cal.get(Calendar.MINUTE) / 60f;
+
+        float r, rw;
+        if ("B".equals(st)) { r = S * 0.30f; rw = S * 0.055f; }
+        else if ("C".equals(st)) { r = S * 0.375f; rw = S * 0.05f; }
+        else if ("D".equals(st)) { r = S * 0.38f; rw = S * 0.045f; }
+        else { r = S * 0.36f; rw = S * 0.07f; }
+
+        ring(cv, cx, cy, r, rw, today, col, solid);
+        if ("C".equals(st)) ring(cv, cx, cy, r - rw * 0.5f - S * 0.055f, S * 0.028f, tm != null ? tm : "", col, solid);
+
+        // «зараз»
+        if (!"D".equals(st)) {
+            double t = Math.toRadians(ang(nowH));
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeWidth(S * 0.026f);
+            p.setColor(Data.lum(col[0]) > 0.5 ? Color.argb(200, 255, 255, 255) : Color.argb(220, 0, 0, 0));
+            float r1 = r - rw * 0.75f, r2 = r + rw * 0.75f;
+            cv.drawLine(cx + (float) Math.cos(t) * r1, cy + (float) Math.sin(t) * r1, cx + (float) Math.cos(t) * r2, cy + (float) Math.sin(t) * r2, p);
+            p.setStrokeWidth(S * 0.014f);
+            p.setColor(col[6]);
+            cv.drawLine(cx + (float) Math.cos(t) * r1, cy + (float) Math.sin(t) * r1, cx + (float) Math.cos(t) * r2, cy + (float) Math.sin(t) * r2, p);
+        }
+
+        String left = pw.nextChangeAt > 0 ? hm(pw.nextChangeAt - now) : "—";
+        String next = pw.now == '1' ? (pw.nextChangeAt > 0 ? "вимкнуть о " + Data.hm(pw.nextChangeAt) : "світло є")
+                : pw.now == '2' ? (pw.nextChangeAt > 0 ? "світло о " + Data.hm(pw.nextChangeAt) : "світла нема")
+                : "немає графіка";
+        int bulbRes = pw.now == '1' ? R.drawable.ic_bulb_on : pw.now == '2' ? R.drawable.ic_bulb_off : 0;
+
+        Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        tp.setTextAlign(Paint.Align.CENTER);
+        Typeface bold = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+
+        if ("A".equals(st)) {
+            hourLabels(cv, cx, cy, r - rw * 0.5f - S * 0.06f, S * 0.05f, col[2], new int[]{0, 6, 12, 18});
+            bulb(c, cv, bulbRes, cx, cy - S * 0.15f, S * 0.12f);
+            text(cv, tp, left, cx, cy + S * 0.07f, S * 0.14f, col[1], bold);
+            text(cv, tp, next, cx, cy + S * 0.15f, S * 0.048f, col[2], null);
+        } else if ("B".equals(st)) {
+            switchLabels(cv, cx, cy, r, rw, today, S, col);
+            bulb(c, cv, bulbRes, cx, cy - S * 0.115f, S * 0.1f);
+            String l2 = pw.nextChangeAt > 0 ? "ще " + Data.left(pw.nextChangeAt) : "—";
+            text(cv, tp, l2, cx, cy + S * 0.03f, S * 0.058f, col[1], bold);
+            String off = Data.offToday(c);
+            text(cv, tp, off.length() > 0 ? off : "без відключень", cx, cy + S * 0.095f, S * 0.042f, col[2], null);
+        } else if ("C".equals(st)) {
+            bulb(c, cv, bulbRes, cx, cy - S * 0.12f, S * 0.1f);
+            text(cv, tp, left, cx, cy + S * 0.05f, S * 0.11f, col[1], bold);
+            String o1 = Data.offToday(c);
+            text(cv, tp, "сьогодні " + (o1.length() > 0 ? o1.replace("без світла ", "") : "0 год"), cx, cy + S * 0.115f, S * 0.04f, col[2], null);
+            text(cv, tp, tm != null ? "завтра " + hours(tm) : "завтра — ще немає", cx, cy + S * 0.165f, S * 0.04f, col[2], null);
+        } else {   // D — годинник зі стрілкою
+            Paint tk = new Paint(Paint.ANTI_ALIAS_FLAG);
+            tk.setColor(col[2]);
+            for (int hh = 0; hh < 24; hh++) {
+                double t = Math.toRadians(ang(hh));
+                float L = hh % 6 == 0 ? S * 0.045f : S * 0.022f;
+                tk.setStrokeWidth(hh % 6 == 0 ? S * 0.012f : S * 0.007f);
+                float a = r - rw - S * 0.02f;
+                cv.drawLine(cx + (float) Math.cos(t) * a, cy + (float) Math.sin(t) * a,
+                        cx + (float) Math.cos(t) * (a - L), cy + (float) Math.sin(t) * (a - L), tk);
+            }
+            double t = Math.toRadians(ang(nowH));
+            Paint hand = new Paint(Paint.ANTI_ALIAS_FLAG);
+            hand.setStrokeCap(Paint.Cap.ROUND);
+            hand.setStrokeWidth(S * 0.045f);
+            hand.setColor(col[6]);
+            float hl = r - rw - S * 0.09f;
+            cv.drawLine(cx, cy, cx + (float) Math.cos(t) * hl, cy + (float) Math.sin(t) * hl, hand);
+            cv.drawCircle(cx, cy, S * 0.035f, hand);
+            Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
+            dot.setColor(col[6]);
+            cv.drawCircle(cx + (float) Math.cos(t) * r, cy + (float) Math.sin(t) * r, rw * 0.62f, dot);
+            // текст — у протилежній від стрілки половині, щоб стрілка не перекривала
+            float ty = Math.sin(t) > 0 ? cy - S * 0.13f : cy + S * 0.13f;
+            bulb(c, cv, bulbRes, cx - S * 0.11f, ty - S * 0.012f, S * 0.075f);
+            text(cv, tp, left, cx + S * 0.04f, ty + S * 0.02f, S * 0.065f, col[1], bold);
+        }
+        return bm;
+    }
+
+    /** Кільце доби: сегменти по пів години або суцільні дуги. */
+    static void ring(Canvas cv, float cx, float cy, float r, float rw, String slots, int[] col, boolean solid) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(rw);
+        p.setStrokeCap(Paint.Cap.BUTT);
+        RectF o = new RectF(cx - r, cy - r, cx + r, cy + r);
+        boolean ok = slots != null && slots.length() == 48;
+        if (!solid) {
+            for (int i = 0; i < 48; i++) {
+                char ch = ok ? slots.charAt(i) : '0';
+                p.setColor(ch == '1' ? col[3] : ch == '2' ? col[4] : col[5]);
+                cv.drawArc(o, ang(i / 2f) + 0.9f, 7.5f - 1.8f, false, p);
+            }
+        } else {
+            int i = 0;
+            while (i < 48) {
+                char ch = ok ? slots.charAt(i) : '0';
+                int j = i;
+                while (j < 48 && (ok ? slots.charAt(j) : '0') == ch) j++;
+                p.setColor(ch == '1' ? col[3] : ch == '2' ? col[4] : col[5]);
+                float gap = (j - i) == 48 ? 0 : 1.6f;
+                cv.drawArc(o, ang(i / 2f) + gap / 2, (j - i) * 7.5f - gap, false, p);
+                i = j;
+            }
+        }
+    }
+
+    static void hourLabels(Canvas cv, float cx, float cy, float r, float ts, int color, int[] hours) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setTextAlign(Paint.Align.CENTER);
+        p.setTextSize(ts);
+        p.setColor(color);
+        for (int hh : hours) {
+            double t = Math.toRadians(ang(hh));
+            cv.drawText(String.valueOf(hh), cx + (float) Math.cos(t) * r, cy + (float) Math.sin(t) * r + ts * 0.36f, p);
+        }
+    }
+
+    /** Підписи моментів увімкнення/вимкнення по зовнішньому краю кільця. */
+    static void switchLabels(Canvas cv, float cx, float cy, float r, float rw, String s, float S, int[] col) {
+        if (s == null || s.length() != 48) return;
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setTextAlign(Paint.Align.CENTER);
+        p.setTextSize(S * 0.045f);
+        p.setColor(col[1]);
+        Paint tk = new Paint(Paint.ANTI_ALIAS_FLAG);
+        tk.setColor(col[2]);
+        tk.setStrokeWidth(S * 0.006f);
+        double lastT = -10;
+        for (int i = 1; i < 48; i++) {
+            char a = s.charAt(i - 1), b = s.charAt(i);
+            if (a == b || a == '0' || b == '0') continue;
+            double t = Math.toRadians(ang(i / 2f));
+            if (t - lastT < Math.toRadians(16)) continue;      // не накладати сусідні підписи
+            lastT = t;
+            float r1 = r + rw * 0.55f, r2 = r1 + S * 0.02f;
+            cv.drawLine(cx + (float) Math.cos(t) * r1, cy + (float) Math.sin(t) * r1, cx + (float) Math.cos(t) * r2, cy + (float) Math.sin(t) * r2, tk);
+            float rl = r2 + S * 0.065f;
+            String lab = (i / 2) + ":" + (i % 2 == 0 ? "00" : "30");
+            cv.drawText(lab, cx + (float) Math.cos(t) * rl, cy + (float) Math.sin(t) * rl + p.getTextSize() * 0.36f, p);
+        }
+    }
+
+    static void bulb(Context c, Canvas cv, int res, float x, float y, float size) {
+        if (res == 0) return;
+        Bitmap b = BitmapFactory.decodeResource(c.getResources(), res);
+        if (b == null) return;
+        cv.drawBitmap(b, null, new RectF(x - size / 2, y - size / 2, x + size / 2, y + size / 2), new Paint(Paint.FILTER_BITMAP_FLAG));
+    }
+
+    static void text(Canvas cv, Paint p, String s, float x, float y, float size, int color, Typeface tf) {
+        p.setTextSize(size);
+        p.setColor(color);
+        p.setTypeface(tf);
+        cv.drawText(s, x, y, p);
+    }
+
+    /** «2:15» — скільки лишилось. */
+    static String hm(long ms) {
+        long m = Math.max(0, (ms + 59999) / 60000);
+        return (m / 60) + ":" + (m % 60 < 10 ? "0" : "") + (m % 60);
+    }
+
+    /** «13,5 год» відключень у рядку графіка. */
+    static String hours(String s) {
+        int n = 0;
+        for (int i = 0; i < s.length(); i++) if (s.charAt(i) == '2') n++;
+        return (n % 2 == 0 ? String.valueOf(n / 2) : (n / 2) + ",5") + " год";
+    }
+}
