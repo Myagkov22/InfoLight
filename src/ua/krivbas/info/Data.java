@@ -50,7 +50,7 @@ public final class Data {
 
     /** Назва місця, по якому реально перевіряється тривога. */
     public static String alertWhere(Context c, boolean shortForm) {
-        boolean byRaion = aRaion(c).length() > 0 && (token(c).length() > 0 || !"oblast".equals(st(c).getString("alert_src", "")));
+        boolean byRaion = token(c).length() > 0 && aRaion(c).length() > 0;
         String n = byRaion ? aRaion(c) : aOblast(c);
         return shortForm ? shortName(n) : n;
     }
@@ -150,8 +150,6 @@ public final class Data {
             status = body.startsWith("A") ? "A" : body.startsWith("P") ? "P" : "N";
             e.putString("alert_src", "raion");
             e.putLong("alert_changed", 0);   // IoT-відповідь не містить часу початку
-        } else if (aRaion(c).length() > 0 && tgAlert(c, e)) {
-            status = st(c).getString("tg_status", "N");
         } else {
             JSONObject j = new JSONObject(get(URL_UBILLING));
             String key = aOblast(c).equals("м. Севастополь") ? "Севастополь" : aOblast(c);
@@ -169,59 +167,6 @@ public final class Data {
         }
         e.putLong("alert_checked", System.currentTimeMillis()).apply();
         return status;
-    }
-
-    static final String TG_URL = "https://t.me/s/air_alert_ua?q=";
-
-    static String norm(String x) {
-        return x.toLowerCase(Locale.US).replace('\u2019', '\'').replace('\u02bc', '\'').replace('`', '\'');
-    }
-
-    /**
-     * Тривога по району без токена: публічна веб-стрічка офіційного каналу «Повітряна тривога» (@air_alert_ua).
-     * Береться останнє повідомлення про район (і про всю область): 🔴 «Повітряна тривога в …» / 🟢 «Відбій тривоги в …».
-     */
-    static boolean tgAlert(Context c, SharedPreferences.Editor e) {
-        try {
-            long[] r = tgLast(aRaion(c));
-            if (r == null) return false;
-            long[] o = tgLast(aOblast(c));
-            boolean on = r[0] == 1 || (o != null && o[0] == 1 && o[1] > r[1]);
-            long ch = r[0] == 1 ? r[1] : (o != null && o[0] == 1 && o[1] > r[1]) ? o[1] : r[1];
-            st(c).edit().putString("tg_status", on ? "A" : "N").apply();
-            e.putString("alert_src", "raion");
-            e.putLong("alert_changed", ch);
-            return true;
-        } catch (Exception ex) {
-            return false;
-        }
-    }
-
-    /** {1 тривога / 0 відбій, час мс} останнього повідомлення про місце, або null. */
-    static long[] tgLast(String place) throws Exception {
-        String key = place.replace("'", " ").replace("\u2019", " ").split(" ")[0];
-        String html = get(TG_URL + java.net.URLEncoder.encode(key, "UTF-8"));
-        String want = norm(place);
-        String[] parts = html.split("tgme_widget_message_wrap");
-        java.text.SimpleDateFormat iso = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
-        iso.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
-        long[] best = null;
-        for (int i = 1; i < parts.length; i++) {
-            String b = parts[i];
-            int t = b.indexOf("tgme_widget_message_text");
-            if (t < 0) continue;
-            int s0 = b.indexOf('>', t) + 1, s1 = b.indexOf("</div>", s0);
-            if (s0 <= 0 || s1 < 0) continue;
-            String txt = norm(android.text.Html.fromHtml(b.substring(s0, s1)).toString());
-            if (txt.indexOf(want) < 0) continue;
-            int kind = txt.indexOf("відбій тривоги") >= 0 ? 0 : txt.indexOf("повітряна тривога") >= 0 ? 1 : -1;
-            if (kind < 0) continue;
-            long when = 0;
-            int d = b.indexOf("datetime=\"");
-            if (d >= 0) try { when = iso.parse(b.substring(d + 10, d + 29)).getTime(); } catch (Exception ignored) { }
-            if (best == null || when >= best[1]) best = new long[]{kind, when};
-        }
-        return best;
     }
 
     // ---------------- ГРАФІК ----------------
