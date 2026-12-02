@@ -85,7 +85,7 @@ public final class Dial {
         float r, rw;
         if ("B".equals(st)) { r = S * 0.30f; rw = S * 0.055f; }
         else if ("C".equals(st)) { r = S * 0.375f; rw = S * 0.05f; }
-        else if ("D".equals(st)) { r = S * 0.38f; rw = S * 0.045f; }
+        else if ("D".equals(st)) { r = S * 0.31f; rw = S * 0.045f; }
         else { r = S * 0.36f; rw = S * 0.07f; }
 
         ring(cv, cx, cy, r, rw, today, col, solid);
@@ -133,13 +133,14 @@ public final class Dial {
             text(cv, tp, "сьогодні " + (o1.length() > 0 ? o1.replace("без світла ", "") : "0 год"), cx, cy + S * 0.115f, S * 0.04f, col[2], null);
             text(cv, tp, tm != null ? "завтра " + hours(tm) : "завтра — ще немає", cx, cy + S * 0.165f, S * 0.04f, col[2], null);
         } else {   // D — годинник зі стрілкою
+            switchLabels(cv, cx, cy, r, rw, today, S, col);
             Paint tk = new Paint(Paint.ANTI_ALIAS_FLAG);
             tk.setColor(col[2]);
             for (int hh = 0; hh < 24; hh++) {
                 double t = Math.toRadians(ang(hh));
-                float L = hh % 6 == 0 ? S * 0.045f : S * 0.022f;
+                float L = hh % 6 == 0 ? S * 0.035f : S * 0.017f;
                 tk.setStrokeWidth(hh % 6 == 0 ? S * 0.012f : S * 0.007f);
-                float a = r - rw - S * 0.02f;
+                float a = r - rw - S * 0.012f;
                 cv.drawLine(cx + (float) Math.cos(t) * a, cy + (float) Math.sin(t) * a,
                         cx + (float) Math.cos(t) * (a - L), cy + (float) Math.sin(t) * (a - L), tk);
             }
@@ -148,7 +149,7 @@ public final class Dial {
             hand.setStrokeCap(Paint.Cap.ROUND);
             hand.setStrokeWidth(S * 0.045f);
             hand.setColor(col[6]);
-            float hl = r - rw - S * 0.09f;
+            float hl = r - rw - S * 0.07f;
             cv.drawLine(cx, cy, cx + (float) Math.cos(t) * hl, cy + (float) Math.sin(t) * hl, hand);
             cv.drawCircle(cx, cy, S * 0.035f, hand);
             Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -158,8 +159,7 @@ public final class Dial {
             String l1, l2;
             if (pw.now == '1') {
                 l1 = pw.nextOffAt > 0 ? "відкл. " + range(pw.nextOffAt, pw.nextOffEnd) : "відключень нема";
-                String o = Data.offToday(c);
-                l2 = o.length() > 0 ? o : "";
+                l2 = "";
             } else if (pw.now == '2') {
                 l1 = (pw.curOffStart > 0 ? "з " + Data.hm(pw.curOffStart) + " " : "")
                         + (pw.nextChangeAt > 0 ? "до " + Data.hm(pw.nextChangeAt) : "");
@@ -167,21 +167,21 @@ public final class Dial {
                 l2 = nOff > 0 ? "далі " + range(nOff, pw.nextOffEnd) : "";
             } else { l1 = "немає графіка"; l2 = ""; }
             boolean up = Math.sin(t) > 0;               // стрілка вниз → текст угорі
-            float rowH = S * 0.075f, lh = S * 0.058f;
+            float rowH = S * 0.068f, lh = S * 0.052f;
             float blockH = rowH + lh * (l2.length() > 0 ? 2 : 1);
-            float top = up ? cy - S * 0.075f - blockH : cy + S * 0.075f;
+            float top = up ? cy - S * 0.055f - blockH : cy + S * 0.055f;
             float y0 = top + rowH * 0.5f;
             Paint mp = new Paint(Paint.ANTI_ALIAS_FLAG);
-            mp.setTextSize(S * 0.075f);
+            mp.setTextSize(S * 0.068f);
             mp.setTypeface(bold);
-            float tw = mp.measureText(left), bs = S * 0.07f, gap = S * 0.015f;
+            float tw = mp.measureText(left), bs = S * 0.062f, gap = S * 0.015f;
             float x0 = cx - (bs + gap + tw) / 2;
             bulb(c, cv, bulbRes, x0 + bs / 2, y0, bs);
             tp.setTextAlign(Paint.Align.LEFT);
-            text(cv, tp, left, x0 + (bulbRes != 0 ? bs + gap : (bs + gap) / 2), y0 + S * 0.027f, S * 0.075f, col[1], bold);
+            text(cv, tp, left, x0 + (bulbRes != 0 ? bs + gap : (bs + gap) / 2), y0 + S * 0.024f, S * 0.068f, col[1], bold);
             tp.setTextAlign(Paint.Align.CENTER);
-            text(cv, tp, l1, cx, top + rowH + lh * 0.8f, S * 0.05f, col[1], null);
-            if (l2.length() > 0) text(cv, tp, l2, cx, top + rowH + lh * 1.8f, S * 0.045f, col[2], null);
+            text(cv, tp, l1, cx, top + rowH + lh * 0.8f, S * 0.045f, col[1], null);
+            if (l2.length() > 0) text(cv, tp, l2, cx, top + rowH + lh * 1.8f, S * 0.04f, col[2], null);
         }
         return bm;
     }
