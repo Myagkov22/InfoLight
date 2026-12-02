@@ -66,18 +66,9 @@ public final class Dial {
 
         // фон
         String alert = Data.st(c).getString("alert", "?");
-        boolean alarm = "A".equals(alert) || "P".equals(alert);
         p.setColor(col[0]);
         float rad = Math.min(S * 0.22f, 28 * c.getResources().getDisplayMetrics().density);
         cv.drawRoundRect(new RectF(0, 0, w, h), rad, rad, p);
-        if (alarm) {                         // під час тривоги — червона рамка
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(S * 0.022f);
-            p.setColor("A".equals(alert) ? Color.rgb(229, 57, 53) : Color.rgb(239, 108, 0));
-            float i = S * 0.011f;
-            cv.drawRoundRect(new RectF(i, i, w - i, h - i), rad - i, rad - i, p);
-            p.setStyle(Paint.Style.FILL);
-        }
         // точка тривоги
         int dotC = "A".equals(alert) ? Color.rgb(229, 57, 53) : "P".equals(alert) ? Color.rgb(239, 108, 0)
                 : "N".equals(alert) ? Color.rgb(67, 160, 71) : Color.rgb(120, 120, 120);
