@@ -251,6 +251,8 @@ public final class Data {
         public long nextChangeAt = 0;   // мс, 0 якщо невідомо
         public char nextState = '0';
         public long nextOffAt = 0;
+        public long nextOffEnd = 0;     // кінець найближчого (наступного) відключення
+        public long curOffStart = 0;    // коли почалось поточне відключення
         public double offHoursToday = 0;
     }
 
@@ -280,6 +282,16 @@ public final class Data {
             if (r.nextChangeAt == 0 && r.now != '0' && ch != r.now) { r.nextChangeAt = base + j * 1800000L; r.nextState = ch; }
             if (r.nextOffAt == 0 && ch == '2' && all.charAt(j - 1) != '2') r.nextOffAt = base + j * 1800000L;
             if (r.nextChangeAt != 0 && r.nextOffAt != 0) break;
+        }
+        if (r.nextOffAt > 0) {
+            int k = (int) ((r.nextOffAt - base) / 1800000L);
+            while (k < all.length() && all.charAt(k) == '2') k++;
+            if (k < all.length() && all.charAt(k) != '0') r.nextOffEnd = base + k * 1800000L;
+        }
+        if (r.now == '2') {
+            int k = idx;
+            while (k > 0 && all.charAt(k - 1) == '2') k--;
+            if (k > 0) r.curOffStart = base + k * 1800000L;
         }
         return r;
     }

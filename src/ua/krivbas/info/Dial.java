@@ -105,7 +105,7 @@ public final class Dial {
         }
 
         String left = pw.nextChangeAt > 0 ? hm(pw.nextChangeAt - now) : "—";
-        String next = pw.now == '1' ? (pw.nextChangeAt > 0 ? "вимкнуть о " + Data.hm(pw.nextChangeAt) : "світло є")
+        String next = pw.now == '1' ? (pw.nextOffAt > 0 ? "відкл. " + range(pw.nextOffAt, pw.nextOffEnd) : "світло є")
                 : pw.now == '2' ? (pw.nextChangeAt > 0 ? "світло о " + Data.hm(pw.nextChangeAt) : "світла нема")
                 : "немає графіка";
         int bulbRes = pw.now == '1' ? R.drawable.ic_bulb_on : pw.now == '2' ? R.drawable.ic_bulb_off : 0;
@@ -155,9 +155,33 @@ public final class Dial {
             dot.setColor(col[6]);
             cv.drawCircle(cx + (float) Math.cos(t) * r, cy + (float) Math.sin(t) * r, rw * 0.62f, dot);
             // текст — у протилежній від стрілки половині, щоб стрілка не перекривала
-            float ty = Math.sin(t) > 0 ? cy - S * 0.13f : cy + S * 0.13f;
-            bulb(c, cv, bulbRes, cx - S * 0.11f, ty - S * 0.012f, S * 0.075f);
-            text(cv, tp, left, cx + S * 0.04f, ty + S * 0.02f, S * 0.065f, col[1], bold);
+            String l1, l2;
+            if (pw.now == '1') {
+                l1 = pw.nextOffAt > 0 ? "відкл. " + range(pw.nextOffAt, pw.nextOffEnd) : "відключень нема";
+                String o = Data.offToday(c);
+                l2 = o.length() > 0 ? o : "";
+            } else if (pw.now == '2') {
+                l1 = (pw.curOffStart > 0 ? "з " + Data.hm(pw.curOffStart) + " " : "")
+                        + (pw.nextChangeAt > 0 ? "до " + Data.hm(pw.nextChangeAt) : "");
+                long nOff = pw.nextOffAt > pw.nextChangeAt ? pw.nextOffAt : 0;
+                l2 = nOff > 0 ? "далі " + range(nOff, pw.nextOffEnd) : "";
+            } else { l1 = "немає графіка"; l2 = ""; }
+            boolean up = Math.sin(t) > 0;               // стрілка вниз → текст угорі
+            float rowH = S * 0.075f, lh = S * 0.058f;
+            float blockH = rowH + lh * (l2.length() > 0 ? 2 : 1);
+            float top = up ? cy - S * 0.075f - blockH : cy + S * 0.075f;
+            float y0 = top + rowH * 0.5f;
+            Paint mp = new Paint(Paint.ANTI_ALIAS_FLAG);
+            mp.setTextSize(S * 0.075f);
+            mp.setTypeface(bold);
+            float tw = mp.measureText(left), bs = S * 0.07f, gap = S * 0.015f;
+            float x0 = cx - (bs + gap + tw) / 2;
+            bulb(c, cv, bulbRes, x0 + bs / 2, y0, bs);
+            tp.setTextAlign(Paint.Align.LEFT);
+            text(cv, tp, left, x0 + (bulbRes != 0 ? bs + gap : (bs + gap) / 2), y0 + S * 0.027f, S * 0.075f, col[1], bold);
+            tp.setTextAlign(Paint.Align.CENTER);
+            text(cv, tp, l1, cx, top + rowH + lh * 0.8f, S * 0.05f, col[1], null);
+            if (l2.length() > 0) text(cv, tp, l2, cx, top + rowH + lh * 1.8f, S * 0.045f, col[2], null);
         }
         return bm;
     }
@@ -239,6 +263,9 @@ public final class Dial {
         p.setTypeface(tf);
         cv.drawText(s, x, y, p);
     }
+
+    /** «15:00–18:30» */
+    static String range(long a, long b) { return Data.hm(a) + (b > 0 ? "–" + Data.hm(b) : ""); }
 
     /** «2:15» — скільки лишилось. */
     static String hm(long ms) {
