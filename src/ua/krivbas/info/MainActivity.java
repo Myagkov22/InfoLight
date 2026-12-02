@@ -251,7 +251,7 @@ public class MainActivity extends Activity {
             public void onNothingSelected(AdapterView<?> av) { }
         });
         tvAlertMode = hint(""); a.addView(tvAlertMode);
-        sub(a, "Токен alerts.in.ua (для району)");
+        sub(a, "Токен alerts.in.ua (необов’язково)");
         etToken = field("вставте токен", cfg.getString("token", "")); a.addView(etToken);
         LinearLayout ar = row(a);
         ar.addView(btn("Зберегти", new View.OnClickListener() { public void onClick(View v) {
@@ -413,7 +413,7 @@ public class MainActivity extends Activity {
         sNotif.setText(on + " з 3 увімкнено");
         sPower.setText(Data.regionName(this) + " · " + (Data.group(this).length() > 0 ? Data.group(this) : "—"));
         boolean tok = Data.token(this).length() > 0;
-        sAlert.setText(Data.alertWhere(this, true) + (tok ? "" : " · без токена"));
+        sAlert.setText(Data.alertWhere(this, true));
         boolean ib = ignoringBattery();
         String um = Data.updMode(this);
         sBg.setText((ib ? "✅ " : "⚠ ") + ("fast".equals(um) ? "Швидкий" : "normal".equals(um) ? "Звичайний" : "Економний"));
@@ -423,7 +423,9 @@ public class MainActivity extends Activity {
         String at = c.getString("app_theme", "pixel");
         sLook.setText("pixel".equals(at) ? "Pixel (кольори шпалер)" : "light".equals(at) ? "Світла" : "amoled".equals(at) ? "AMOLED" : "Темна");
         String mode = "Перевіряється: " + Data.alertWhere(this, false) + " · кожні " + (MonitorService.alertEvery(this) / 1000) + " с";
-        if (!tok && Data.aRaion(this).length() > 0) mode += "\nБез токена — лише по області.";
+        if (!tok && Data.aRaion(this).length() > 0)
+            mode += "oblast".equals(Data.st(this).getString("alert_src", "")) ? "\nКанал «Повітряна тривога» недоступний — поки по області."
+                    : "\nБез токена — з офіційного каналу «Повітряна тривога».";
         tvAlertMode.setText(mode);
         tvBattery.setText(ib ? "✅ Роботу у фоні дозволено" : "⚠ Оптимізація батареї увімкнена");
         btnBatt.setVisibility(ib ? View.GONE : View.VISIBLE);   // кнопка лише коли ще не дозволено
