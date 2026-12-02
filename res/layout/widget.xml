@@ -30,14 +30,28 @@
         android:maxLines="1"
         android:text="Тривога: завантаження…" />
 
-    <TextView android:id="@+id/tv_power"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
-        android:textColor="#FFFFFF"
-        android:textSize="13sp"
-        android:maxLines="2"
-        android:text="Світло: завантаження…" />
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <ImageView android:id="@+id/iv_bulb"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginRight="4dp"
+            android:visibility="gone" />
+
+        <TextView android:id="@+id/tv_power"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:maxLines="2"
+            android:text="Світло: завантаження…" />
+    </LinearLayout>
 
     <ImageView android:id="@+id/iv_bar"
         android:layout_width="match_parent"

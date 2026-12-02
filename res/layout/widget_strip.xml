@@ -37,6 +37,12 @@
             android:maxLines="1"
             android:text="…" />
 
+        <ImageView android:id="@+id/iv_bulb"
+            android:layout_width="17dp"
+            android:layout_height="17dp"
+            android:layout_marginLeft="6dp"
+            android:visibility="gone" />
+
         <TextView android:id="@+id/tv_power"
             android:layout_width="0dp"
             android:layout_weight="1"

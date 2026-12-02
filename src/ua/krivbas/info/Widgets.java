@@ -100,12 +100,15 @@ public final class Widgets {
             v.setTextColor(R.id.tv_alert, Color.WHITE);
         }
         vis(v, R.id.tv_power, sP);
+        int bulb = Data.bulbRes(c);
+        vis(v, R.id.iv_bulb, sP && bulb != 0);
+        if (bulb != 0) v.setImageViewResource(R.id.iv_bulb, bulb);
         v.setTextColor(R.id.tv_power, fg);
 
         if (kind == FULL) {
             v.setTextViewText(R.id.tv_alert, Data.alertLine(c));
             String off = Data.offToday(c);
-            v.setTextViewText(R.id.tv_power, Data.powerLine(c) + (off.length() > 0 ? " · " + off : ""));
+            v.setTextViewText(R.id.tv_power, (bulb != 0 ? Data.noIcon(Data.powerLine(c)) : Data.powerLine(c)) + (off.length() > 0 ? " · " + off : ""));
             boolean sB = sP && Data.opt(c, "show_bar");
             String tm = sB && Data.opt(c, "show_tomorrow") && !Data.rollingActive(c) ? Data.tomorrowSlots(c) : null;
             setBar(c, v, sB, light, opts, true, fullBar(c, opts, light, sA, Data.opt(c, "show_updated"), tm != null));
@@ -120,7 +123,7 @@ public final class Widgets {
             v.setTextViewText(R.id.tv_updated, Data.updatedLine(c));
         } else if (kind == STRIP) {
             v.setTextViewText(R.id.tv_alert, Data.alertTiny(c));
-            String ps = Data.powerShort(c);
+            String ps = bulb != 0 ? Data.noIcon(Data.powerShort(c)) : Data.powerShort(c);
             String g = Data.group(c);
             v.setTextViewText(R.id.tv_power, ps + (g.length() > 0 ? " · гр. " + g : ""));
             String off = Data.offToday(c);

@@ -556,6 +556,15 @@ public final class Data {
         return "…";
     }
 
+    /** Прибирає емодзі-значок світла на початку (його замінює намальована лампочка). */
+    public static String noIcon(String t) { return t.replaceFirst("^(💡|🕯️?|⚡) ?", ""); }
+
+    /** Значок лампочки для поточного стану: увімкнена / вимкнена / 0 — невідомо. */
+    public static int bulbRes(Context c) {
+        char n = power(c).now;
+        return n == '1' ? R.drawable.ic_bulb_on : n == '2' ? R.drawable.ic_bulb_off : 0;
+    }
+
     public static String powerShort(Context c) {
         if (!st(c).getBoolean("group_found", true)) return "⚡ гр.?";
         Power w = power(c);

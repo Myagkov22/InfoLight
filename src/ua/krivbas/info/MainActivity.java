@@ -55,6 +55,7 @@ public class MainActivity extends Activity {
     private Spinner spGroup, spOblast, spRaion, spRegion;
     private TextView tvAlertMode, tvBattery, tvMode;
     private Button btnBatt;
+    private int lastBulb = -1;
     private String lastGroups = null, lastRegions = null;
     private List<String[]> regionItems = new ArrayList<String[]>();
     private final List<LinearLayout> bodies = new ArrayList<LinearLayout>();
@@ -358,7 +359,19 @@ public class MainActivity extends Activity {
         tAlertSub.setText(Data.alertWhere(this, true) + (since > 0 && !"N".equals(as) ? " · з " + Data.hm(since) : ""));
         // Світло
         Data.Power pw = Data.power(this);
-        tPowerBig.setText(Data.powerShort(this));
+        int bulb = Data.bulbRes(this);
+        tPowerBig.setText(bulb != 0 ? Data.noIcon(Data.powerShort(this)) : Data.powerShort(this));
+        if (bulb != lastBulb) {
+            lastBulb = bulb;
+            if (bulb == 0) tPowerBig.setCompoundDrawables(null, null, null, null);
+            else {
+                android.graphics.drawable.Drawable dr = getResources().getDrawable(bulb);
+                int sz = (int) (tPowerBig.getTextSize() * 1.15f);
+                dr.setBounds(0, 0, sz, sz);
+                tPowerBig.setCompoundDrawables(dr, null, null, null);
+                tPowerBig.setCompoundDrawablePadding(6 * dp);
+            }
+        }
         String g = Data.group(this);
         tPowerSub.setText((g.length() > 0 ? "черга " + g : "черга —") + (pw.offHoursToday > 0 ? " · без світла " + MainActivity.fmtH(pw.offHoursToday) : ""));
         // Графік
