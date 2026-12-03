@@ -221,7 +221,7 @@ public class MainActivity extends Activity {
         LinearLayout f = section(l, "⚙️", "Робота у фоні"); sBg = lastSummary;
         tvMode = hint("Графік перевіряється кожні 30 хв. Попередження і перемикання — точно за часом з графіка."); f.addView(tvMode);
         sw(f, "sleep_off", "Оновлювати лише при розблокуванні", false);
-        f.addView(hint("Поки екран вимкнений — жодних запитів. Сповіщення за графіком приходять усе одно."));
+        f.addView(hint("Поки екран вимкнений — жодних запитів, графік оновиться за кілька хвилин після розблокування. Сповіщення за графіком приходять усе одно."));
         tvBattery = hint(""); f.addView(tvBattery);
         btnBatt = btn("Дозволити роботу у фоні", new View.OnClickListener() { public void onClick(View v) { askBattery(); }});
         f.addView(btnBatt);

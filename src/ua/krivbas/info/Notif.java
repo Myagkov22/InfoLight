@@ -55,13 +55,9 @@ public final class Notif {
         if (p != null) invoke(create, nm, p);
         try { NotificationManager.class.getMethod("deleteNotificationChannel", String.class).invoke(nm, "service"); }
         catch (Throwable ignored) { }
-        Object s = newChannel(chCls, CH_SERVICE, "Фонова робота (тихо)", 1 /* IMPORTANCE_MIN */);
-        if (s != null) {
-            call(chCls, s, "setShowBadge", new Class<?>[]{boolean.class}, false);
-            call(chCls, s, "setSound", new Class<?>[]{Uri.class, AudioAttributes.class}, null, null);
-            call(chCls, s, "enableVibration", new Class<?>[]{boolean.class}, false);
-            invoke(create, nm, s);
-        }
+        // з 5.8 постійного сповіщення немає — канал фонової роботи прибираємо
+        try { NotificationManager.class.getMethod("deleteNotificationChannel", String.class).invoke(nm, CH_SERVICE); }
+        catch (Throwable ignored) { }
     }
 
     static Object newChannel(Class<?> cls, String id, String name, int imp) {

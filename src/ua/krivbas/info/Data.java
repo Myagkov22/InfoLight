@@ -185,8 +185,8 @@ public final class Data {
         HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();
         if (con instanceof javax.net.ssl.HttpsURLConnection && appCtx != null)
             ((javax.net.ssl.HttpsURLConnection) con).setSSLSocketFactory(ssl(appCtx));
-        con.setConnectTimeout(15000);
-        con.setReadTimeout(20000);
+        con.setConnectTimeout(10000);   // два джерела × (10+15 с) — вкладається у хвилину фонового проходу
+        con.setReadTimeout(15000);
         con.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) KrivbasInfo/1.0");
         con.setRequestProperty("Accept", "application/json");
         int code = con.getResponseCode();
