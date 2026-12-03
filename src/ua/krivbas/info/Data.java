@@ -119,8 +119,61 @@ public final class Data {
     public static boolean realtime(Context c) { return "fast".equals(updMode(c)); }
 
     // ---------------- HTTP ----------------
+    static javax.net.ssl.SSLSocketFactory sslf;
+
+    /**
+     * Довіра: системні сертифікати + вбудовані кореневі (Let's Encrypt, Google Trust Services, GlobalSign, DigiCert, USERTrust),
+     * щоб графік завантажувався й на телефонах, де в системі немає потрібного кореня.
+     */
+    static synchronized javax.net.ssl.SSLSocketFactory ssl(Context c) {
+        if (sslf != null) return sslf;
+        try {
+            javax.net.ssl.TrustManagerFactory sysF = javax.net.ssl.TrustManagerFactory.getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
+            sysF.init((java.security.KeyStore) null);
+            final javax.net.ssl.X509TrustManager sys = (javax.net.ssl.X509TrustManager) sysF.getTrustManagers()[0];
+            java.security.KeyStore ks = java.security.KeyStore.getInstance(java.security.KeyStore.getDefaultType());
+            ks.load(null, null);
+            java.security.cert.CertificateFactory cf = java.security.cert.CertificateFactory.getInstance("X.509");
+            java.io.InputStream in = new java.io.BufferedInputStream(c.getResources().openRawResource(R.raw.roots));
+            int n = 0;
+            for (java.security.cert.Certificate crt : cf.generateCertificates(in)) ks.setCertificateEntry("root" + (n++), crt);
+            in.close();
+            javax.net.ssl.TrustManagerFactory ownF = javax.net.ssl.TrustManagerFactory.getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
+            ownF.init(ks);
+            final javax.net.ssl.X509TrustManager own = (javax.net.ssl.X509TrustManager) ownF.getTrustManagers()[0];
+            javax.net.ssl.X509TrustManager both = new javax.net.ssl.X509TrustManager() {
+                public void checkClientTrusted(java.security.cert.X509Certificate[] ch, String a) throws java.security.cert.CertificateException { sys.checkClientTrusted(ch, a); }
+                public void checkServerTrusted(java.security.cert.X509Certificate[] ch, String a) throws java.security.cert.CertificateException {
+                    try { sys.checkServerTrusted(ch, a); }
+                    catch (java.security.cert.CertificateException e) { own.checkServerTrusted(ch, a); }   // повна перевірка ланцюга, лише інший набір коренів
+                }
+                public java.security.cert.X509Certificate[] getAcceptedIssuers() { return sys.getAcceptedIssuers(); }
+            };
+            javax.net.ssl.SSLContext ctx = javax.net.ssl.SSLContext.getInstance("TLS");
+            ctx.init(null, new javax.net.ssl.TrustManager[]{both}, null);
+            sslf = ctx.getSocketFactory();
+        } catch (Throwable t) {
+            sslf = javax.net.ssl.HttpsURLConnection.getDefaultSSLSocketFactory();
+        }
+        return sslf;
+    }
+
+    static Context appCtx;
+
+    /** Зрозумілий текст помилки замість технічного. */
+    public static String errText(Throwable ex) {
+        String m = String.valueOf(ex.getMessage());
+        if (ex instanceof javax.net.ssl.SSLException || m.indexOf("CertPath") >= 0 || m.indexOf("Trust anchor") >= 0)
+            return "мережа не дає захищеного з’єднання (Wi‑Fi з перевіркою трафіку?) — показано збережене";
+        if (ex instanceof java.net.UnknownHostException || ex instanceof java.net.SocketTimeoutException
+                || ex instanceof java.net.ConnectException) return "немає інтернету — показано збережене";
+        return m;
+    }
+
     static String get(String url) throws Exception {
         HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();
+        if (con instanceof javax.net.ssl.HttpsURLConnection && appCtx != null)
+            ((javax.net.ssl.HttpsURLConnection) con).setSSLSocketFactory(ssl(appCtx));
         con.setConnectTimeout(15000);
         con.setReadTimeout(20000);
         con.setRequestProperty("User-Agent", "Mozilla/5.0 (Android) KrivbasInfo/1.0");
@@ -140,6 +193,7 @@ public final class Data {
     // ---------------- ТРИВОГА ----------------
     /** Повертає "A" (тривога), "P" (часткова), "N" (немає). Кидає виняток при помилці. */
     public static String fetchAlert(Context c) throws Exception {
+        appCtx = c.getApplicationContext();
         String tok = token(c);
         SharedPreferences.Editor e = st(c).edit();
         String status;
@@ -172,6 +226,7 @@ public final class Data {
     // ---------------- ГРАФІК ----------------
     /** Завантажує графік і зберігає 48-символьні рядки ('1' світло, '2' нема, '0' невідомо). */
     public static void fetchSchedule(Context c) throws Exception {
+        appCtx = c.getApplicationContext();
         JSONObject root = new JSONObject(get(URL_SCHEDULE));
         Object b = root.opt("body");
         if (b instanceof String) root = new JSONObject((String) b);

@@ -201,7 +201,7 @@ public class MonitorService extends Service {
                     e.apply();
                 }
             } catch (Exception ex) {
-                st.edit().putString("alert_err", String.valueOf(ex.getMessage())).apply();
+                st.edit().putString("alert_err", Data.errText(ex)).apply();
             }
         }
 
@@ -222,7 +222,7 @@ public class MonitorService extends Service {
                 }
             } catch (Exception ex) {
                 lastSched = now - schedEvery(this) + 60000; // повтор через хвилину
-                st.edit().putString("sched_err", String.valueOf(ex.getMessage())).apply();
+                st.edit().putString("sched_err", Data.errText(ex)).apply();
             }
         }
 
