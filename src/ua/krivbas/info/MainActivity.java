@@ -182,8 +182,6 @@ public class MainActivity extends Activity {
         sub(bWidgets, "Час перемикання світла");
         chips(bWidgets, new String[]{"о 22:00", "через 1 год 15 хв"}, new String[]{"at", "left"}, "time_fmt", "at",
                 new Runnable() { public void run() { applyWidgets(); }});
-        sub(bWidgets, "Показувати");
-        sw(bWidgets, "show_bar", "Смуга графіка", true);
         sub(bWidgets, "Превʼю");
         chips(bWidgets, new String[]{"4×2", "4×1", "Коло 2×2", "Міні 1×1"}, new String[]{"full", "strip", "dial", "mini"}, "pv_kind", "full",
                 new Runnable() { public void run() { renderPreviews(); }});
@@ -289,7 +287,7 @@ public class MainActivity extends Activity {
         String k = Data.cfg(this).getString("pv_kind", "full");
         int kind = "strip".equals(k) ? Widgets.STRIP : "dial".equals(k) ? Widgets.DIAL : "mini".equals(k) ? -1 : Widgets.FULL;
         int w = kind == Widgets.DIAL ? 170 * dp : kind == -1 ? 80 * dp : ViewGroup.LayoutParams.MATCH_PARENT;
-        int h = kind == Widgets.DIAL ? 170 * dp : kind == -1 ? 80 * dp : kind == Widgets.STRIP ? 62 * dp : 160 * dp;
+        int h = kind == Widgets.DIAL ? 170 * dp : kind == -1 ? 80 * dp : kind == Widgets.STRIP ? 92 * dp : 160 * dp;
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) pvFull.getLayoutParams();
         if (lp.width != w || lp.height != h) {
             lp.width = w; lp.height = h; pvFull.setLayoutParams(lp);

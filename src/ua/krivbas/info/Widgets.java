@@ -102,7 +102,7 @@ public final class Widgets {
         if (kind == FULL) {
             String off = Data.offToday(c);
             v.setTextViewText(R.id.tv_power, (bulb != 0 ? Data.noIcon(Data.powerLine(c)) : Data.powerLine(c)) + (off.length() > 0 ? " · " + off : ""));
-            boolean sB = sP && Data.opt(c, "show_bar");
+            boolean sB = true;   // смуга графіка — завжди
             String tm = sB && !Data.rollingActive(c) ? Data.tomorrowSlots(c) : null;
             setBar(c, v, sB, light, opts, true, fullBar(c, opts, light, sA, true, tm != null));
             vis(v, R.id.tv_tm_label, tm != null);
@@ -122,7 +122,7 @@ public final class Widgets {
             vis(v, R.id.tv_total, sP && off.length() > 0);
             v.setTextViewText(R.id.tv_total, off);
             v.setTextColor(R.id.tv_total, fg2);
-            boolean sB = sP && Data.opt(c, "show_bar");
+            boolean sB = true;   // смуга графіка — завжди
             setBar(c, v, sB, light, opts, true, stripBarMid(c, opts, light));
         } else {
             v.setTextViewText(R.id.tv_alert, Data.alertShort(c));
