@@ -114,6 +114,7 @@ public class MainActivity extends Activity {
         tvTomorrowLbl.setPadding(0, 8 * dp, 0, 0);
         gc.addView(tvTomorrowLbl);
         ivTomorrow = bar(); gc.addView(ivTomorrow);
+        gc.addView(btn("📤 Поділитися графіком", new View.OnClickListener() { public void onClick(View v) { shareSchedule(); }}));
         tvErr = tv("", 12, false, Color.rgb(239, 108, 0));
         tvErr.setPadding(2 * dp, 6 * dp, 2 * dp, 0);
         l.addView(tvErr);
@@ -180,6 +181,17 @@ public class MainActivity extends Activity {
         sw(n, "n_switch", "Коли вмикають / вимикають світло", false);
         sw(n, "n_sched", "Зміна графіка", false);
         sw(n, "n_emerg", "Екстрені відключення", false);
+        sw(n, "n_charge", "Нагадати зарядити телефон перед відключенням", false);
+        n.addView(hint("За 30 хв до відключення, якщо телефон не на зарядці і заряд нижчий за:"));
+        chips(n, new String[]{"30%", "50%", "70%", "90%"}, new String[]{"30", "50", "70", "90"}, "charge_min", "50",
+                new Runnable() { public void run() { refreshSummaries(); }});
+        sw(n, "quiet", "Тихі години — сповіщення без звуку", false);
+        n.addView(hint("З"));
+        chips(n, new String[]{"21:00", "22:00", "23:00", "00:00"}, new String[]{"21", "22", "23", "0"}, "quiet_from", "23",
+                new Runnable() { public void run() { refreshSummaries(); }});
+        n.addView(hint("До"));
+        chips(n, new String[]{"06:00", "07:00", "08:00", "09:00"}, new String[]{"6", "7", "8", "9"}, "quiet_to", "7",
+                new Runnable() { public void run() { refreshSummaries(); }});
         LinearLayout nr = row(n);
         nr.addView(btn("Звук", new View.OnClickListener() { public void onClick(View v) { openAlertChannel(); }}), weight());
         nr.addView(btn("Тест", new View.OnClickListener() { public void onClick(View v) {
@@ -328,13 +340,13 @@ public class MainActivity extends Activity {
         tPowerSub.setText((g.length() > 0 ? "черга " + g : "черга —") + (pw.offHoursToday > 0 ? " · без світла " + MainActivity.fmtH(pw.offHoursToday) : ""));
         // Графік
         int w = Math.max(480, getResources().getDisplayMetrics().widthPixels - 56 * dp);
-        ivToday.setImageBitmap(appBar(InfoWidget.currentDaySlots(this), true, w));
+        ivToday.setImageBitmap(appBar(InfoWidget.currentDaySlots(this), true, w, Data.todayMask(this)));
         String tm = st.getString("tomorrow", "");
         String local = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date());
         boolean tmOk = local.equals(st.getString("date_today", "")) && Data.hasData(tm);
         tvTomorrowLbl.setText(tmOk ? "Завтра" : "Завтра · ще не опубліковано");
         ivTomorrow.setVisibility(tmOk ? View.VISIBLE : View.GONE);
-        if (tmOk) ivTomorrow.setImageBitmap(appBar(tm, false, w));
+        if (tmOk) ivTomorrow.setImageBitmap(appBar(tm, false, w, Data.tomorrowMask(this)));
         // Помилки
         StringBuilder err = new StringBuilder();
         String ae = st.getString("alert_err", ""), se = st.getString("sched_err", "");
@@ -358,8 +370,9 @@ public class MainActivity extends Activity {
         for (String k : new String[]{"show_power", "show_bar", "show_tomorrow", "show_updated"}) if (c.getBoolean(k, true)) shown++;
         sWidgets.setText(W_THEME_N[Math.max(0, idx(W_THEMES, Data.theme(this)))] + " · " + shown + " з 4");
         int on = 0;
-        for (String k : new String[]{"n_outage", "n_switch", "n_sched", "n_emerg"}) if (c.getBoolean(k, true)) on++;
-        sNotif.setText(on + " з 4 увімкнено");
+        for (String k : new String[]{"n_outage", "n_switch", "n_sched", "n_emerg", "n_charge"}) if (c.getBoolean(k, true)) on++;
+        sNotif.setText(on + " з 5 увімкнено" + (c.getBoolean("quiet", true)
+                ? " · тихо " + c.getString("quiet_from", "23") + ":00–" + c.getString("quiet_to", "7") + ":00" : ""));
         sPower.setText(Data.regionName(this) + " · " + (Data.group(this).length() > 0 ? Data.group(this) : "—"));
         boolean ib = ignoringBattery();
         sBg.setText((ib ? "✅ " : "⚠ ") + "кожні 30 хв");
@@ -369,14 +382,116 @@ public class MainActivity extends Activity {
         btnBatt.setVisibility(ib ? View.GONE : View.VISIBLE);   // кнопка лише коли ще не дозволено
     }
 
-    android.graphics.Bitmap appBar(String slots, boolean now, int w) {
+    android.graphics.Bitmap appBar(String slots, boolean now, int w) { return appBar(slots, now, w, null); }
+
+    android.graphics.Bitmap appBar(String slots, boolean now, int w, String mask) {
         int[] cols = null;
         if ("pixel".equals(Data.cfg(this).getString("app_theme", "pixel"))) {
             cols = new int[]{cAccent, cLine, Pal.sys(this, lightApp ? "system_neutral2_100" : "system_neutral2_700", cLine),
                     Color.argb(190, Color.red(cText), Color.green(cText), Color.blue(cText)),
                     Pal.sys(this, lightApp ? "system_accent3_500" : "system_accent3_200", Color.rgb(255, 202, 40))};
         }
-        return Data.drawSlots(slots, Data.midnight(System.currentTimeMillis()), now, w, (int) (34 * dp), lightApp, (int) (11 * dp), cols);
+        return Data.drawSlots(slots, Data.midnight(System.currentTimeMillis()), now, w, (int) (34 * dp), lightApp, (int) (11 * dp), cols,
+                null, 0, mask);
+    }
+
+    // ---------- Поділитися графіком (картинка) ----------
+    static final String[] MONTHS = {"січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"};
+
+    static String dayName(String ymd) {
+        try {
+            String[] a = ymd.split("-");
+            return Integer.parseInt(a[2]) + " " + MONTHS[Integer.parseInt(a[1]) - 1];
+        } catch (Exception e) { return ymd; }
+    }
+
+    void shareSchedule() {
+        SharedPreferences st = Data.st(this);
+        String today = InfoWidget.currentDaySlots(this);
+        if (!Data.hasData(today)) { toast("Графіка на сьогодні ще немає"); return; }
+        String local = Data.localDate(System.currentTimeMillis());
+        String tm = st.getString("tomorrow", "");
+        boolean tmOk = local.equals(st.getString("date_today", "")) && Data.hasData(tm);
+        String g = Data.group(this);
+        String head = "Графік відключень · черга " + g;
+        String region = Data.regionName(this);
+        String tToday = "Сьогодні, " + dayName(local) + ": " + Data.offList(today);
+        String tTm = tmOk ? "Завтра, " + dayName(st.getString("date_tomorrow", "")) + ": " + Data.offList(tm) : null;
+
+        // картинка: світла тема, щоб добре виглядала в будь-якому месенджері
+        int W = 1080, pad = 48;
+        int barW = W - 2 * pad, barH = 96, lab = 30;
+        android.graphics.Paint tp = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        android.graphics.Bitmap big = android.graphics.Bitmap.createBitmap(W, 2400, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas cv = new android.graphics.Canvas(big);
+        cv.drawColor(Color.WHITE);
+        int y = pad + 46;
+        y = drawText(cv, tp, "⚡ " + head, pad, y, 46, true, Color.rgb(33, 33, 33), barW) + 46;
+        y = drawText(cv, tp, region, pad, y, 32, false, Color.rgb(110, 110, 110), barW) + 76;
+        y = block(cv, tp, "Сьогодні, " + dayName(local), today, Data.midnight(System.currentTimeMillis()), true, Data.offList(today), pad, y, barW, barH, lab);
+        if (tTm != null)
+            y = block(cv, tp, "Завтра, " + dayName(st.getString("date_tomorrow", "")), tm, Data.midnight(System.currentTimeMillis()) + 86400000L,
+                    false, Data.offList(tm), pad, y, barW, barH, lab);
+        y = drawText(cv, tp, "InfoLight · оновлено " + Data.hm(st.getLong("sched_updated", System.currentTimeMillis())), pad, y, 26, false, Color.rgb(150, 150, 150), barW);
+        android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(big, 0, 0, W, Math.min(2400, y + pad));
+
+        try {
+            java.io.FileOutputStream os = new java.io.FileOutputStream(ShareProvider.file(this));
+            bm.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, os);
+            os.close();
+        } catch (Exception e) { toast("Не вдалося зберегти картинку"); return; }
+
+        Uri u = ShareProvider.uri();
+        Intent i = new Intent(Intent.ACTION_SEND);
+        i.setType("image/png");
+        i.putExtra(Intent.EXTRA_STREAM, u);
+        i.putExtra(Intent.EXTRA_TEXT, head + " (" + region + ")\n" + tToday + (tTm != null ? "\n" + tTm : ""));
+        i.setClipData(android.content.ClipData.newRawUri("grafik", u));
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivity(Intent.createChooser(i, "Поділитися графіком"));
+    }
+
+    int block(android.graphics.Canvas cv, android.graphics.Paint tp, String title, String slots, long start, boolean now,
+              String list, int x, int y, int w, int h, int lab) {
+        y = drawText(cv, tp, title, x, y, 36, true, Color.rgb(33, 33, 33), w) + 14;
+        boolean sw = Data.labelSwitches;
+        Data.labelSwitches = false;       // на картинці — підписи кожні 3 години
+        android.graphics.Bitmap b = Data.drawSlots(slots, start, now, w, h + lab + 2, true, lab, null);
+        Data.labelSwitches = sw;
+        cv.drawBitmap(b, x, y, null);
+        y += h + lab + 2 + 44;
+        return drawText(cv, tp, list.substring(0, 1).toUpperCase() + list.substring(1), x, y, 32, false, Color.rgb(60, 60, 60), w) + 80;
+    }
+
+    static int wrapCount(android.graphics.Paint p, String s, int size, int w) {
+        p.setTextSize(size);
+        return Math.max(1, wrap(p, s, w).size());
+    }
+
+    static java.util.List<String> wrap(android.graphics.Paint p, String s, int w) {
+        java.util.List<String> out = new java.util.ArrayList<String>();
+        StringBuilder line = new StringBuilder();
+        for (String word : s.split(" ")) {
+            String t = line.length() == 0 ? word : line + " " + word;
+            if (p.measureText(t) > w && line.length() > 0) { out.add(line.toString()); line = new StringBuilder(word); }
+            else { line = new StringBuilder(t); }
+        }
+        if (line.length() > 0) out.add(line.toString());
+        return out;
+    }
+
+    /** Малює текст з переносами; повертає y останнього рядка. */
+    static int drawText(android.graphics.Canvas cv, android.graphics.Paint p, String s, int x, int y, int size, boolean bold, int col, int w) {
+        p.setTextSize(size);
+        p.setColor(col);
+        p.setTextAlign(android.graphics.Paint.Align.LEFT);
+        p.setTypeface(Typeface.create("sans-serif" + (bold ? "-medium" : ""), Typeface.NORMAL));
+        java.util.List<String> ls = wrap(p, s, w);
+        for (int i = 0; i < ls.size(); i++) {
+            cv.drawText(ls.get(i), x, y, p);
+            if (i < ls.size() - 1) y += (int) (size * 1.3f);
+        }
+        return y;
     }
 
     static int idx(String[] a, String v) { for (int i = 0; i < a.length; i++) if (a[i].equals(v)) return i; return -1; }

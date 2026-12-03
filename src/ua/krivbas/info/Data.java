@@ -396,6 +396,18 @@ public final class Data {
         // Між джерелами можливі дрібні розбіжності — зміну рахуємо лише в межах одного джерела.
         boolean sameSrc = s.src.equals(p.getString("sched_src", "main"));
         boolean changed = sameGroup && sameDate && sameSrc && (todayChanged || tomorrowChanged);
+        if (changed) {
+            // що саме змінилось — текст для сповіщення і підсвітка на смузі (12 год)
+            StringBuilder dt = new StringBuilder();
+            String m1 = todayChanged ? diffMask(oldToday, today, nowIdx) : null;
+            String m2 = tomorrowChanged ? diffMask(oldTomorrow, tomorrow, 0) : null;
+            if (m1 != null) diffText(dt, "", oldToday, today, m1);
+            if (m2 != null) diffText(dt, "завтра ", oldTomorrow, tomorrow, m2);
+            p.edit().putString("sched_diff", dt.toString())
+             .putString("chg_d1", m1 != null ? dToday : "").putString("chg_m1", m1 != null ? m1 : "")
+             .putString("chg_d2", m2 != null ? dTomorrow : "").putString("chg_m2", m2 != null ? m2 : "")
+             .putLong("chg_at", System.currentTimeMillis()).apply();
+        }
         // «Графік на завтра» — один раз на кожну дату
         boolean tmNew = sameGroup && hasData(tomorrow) && dTomorrow.length() > 0
                 && !dTomorrow.equals(p.getString("tm_notified", ""));
@@ -422,6 +434,53 @@ public final class Data {
 
     public static boolean emergency(Context c) { return st(c).getBoolean("emergency", false); }
 
+    /** Маска змінених клітинок ('1' — змінено) з позиції from; null, якщо змін немає. */
+    static String diffMask(String a, String b, int from) {
+        if (a == null || b == null || a.length() != 48 || b.length() != 48) return null;
+        StringBuilder m = new StringBuilder(48);
+        boolean any = false;
+        for (int i = 0; i < 48; i++) {
+            boolean ch = i >= from && (a.charAt(i) == '2') != (b.charAt(i) == '2');
+            m.append(ch ? '1' : '0');
+            any |= ch;
+        }
+        return any ? m.toString() : null;
+    }
+
+    /** «додали 22:00–24:00; прибрали 13:00–14:00» */
+    static void diffText(StringBuilder sb, String day, String a, String b, String mask) {
+        StringBuilder add = new StringBuilder(), rem = new StringBuilder();
+        for (int i = 0; i < 48; ) {
+            if (mask.charAt(i) != '1') { i++; continue; }
+            boolean added = b.charAt(i) == '2';
+            int j = i;
+            while (j < 48 && mask.charAt(j) == '1' && (b.charAt(j) == '2') == added) j++;
+            StringBuilder t = added ? add : rem;
+            if (t.length() > 0) t.append(", ");
+            t.append(String.format(Locale.US, "%02d:%02d–%02d:%02d", i / 2, i % 2 * 30, j / 2 % 24 == 0 && j == 48 ? 24 : j / 2, j % 2 * 30));
+            i = j;
+        }
+        if (add.length() > 0) { if (sb.length() > 0) sb.append("; "); sb.append(day).append("додали відкл. ").append(add); }
+        if (rem.length() > 0) { if (sb.length() > 0) sb.append("; "); sb.append(day).append("прибрали ").append(rem); }
+    }
+
+    /** Маска змін для дати (yyyy-MM-dd) — 12 годин після зміни графіка, інакше null. */
+    public static String chgMask(Context c, String date) {
+        SharedPreferences p = st(c);
+        if (date == null || date.length() == 0 || System.currentTimeMillis() - p.getLong("chg_at", 0) > 12 * 3600000L) return null;
+        if (date.equals(p.getString("chg_d1", ""))) return p.getString("chg_m1", null);
+        if (date.equals(p.getString("chg_d2", ""))) return p.getString("chg_m2", null);
+        return null;
+    }
+
+    public static String localDate(long t) { return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new java.util.Date(t)); }
+
+    static final String NO_MASK = "000000000000000000000000000000000000000000000000";
+
+    /** Маска змін для смуги «сьогодні» (і «завтра» за потреби). */
+    public static String todayMask(Context c) { return chgMask(c, localDate(System.currentTimeMillis())); }
+    public static String tomorrowMask(Context c) { return chgMask(c, st(c).getString("date_tomorrow", "")); }
+
     static double num(String s) { try { return Double.parseDouble(s); } catch (Exception e) { return 999; } }
 
     static String slots(JSONObject day) {
@@ -444,6 +503,12 @@ public final class Data {
     public static String offTomorrowText(Context c) {
         String t = st(c).getString("tomorrow", "");
         if (!hasData(t) || t.length() != 48) return "графік опубліковано.";
+        return offList(t);
+    }
+
+    /** «відключення 06:00–07:00, 13:00–19:00 (7 год).» для 48 клітинок. */
+    public static String offList(String t) {
+        if (t == null || t.length() != 48) return "графіка немає.";
         StringBuilder sb = new StringBuilder();
         double h = 0;
         for (int i = 0; i < 48; ) {
@@ -596,9 +661,12 @@ public final class Data {
             String all = today + tm;
             int idx = (int) ((now - day0) / 1800000L) - 4;   // 2 години = 4 клітинки
             idx = Math.max(0, Math.min(48, idx));
-            return drawSlots(all.substring(idx, idx + 48), day0 + idx * 1800000L, true, w, h, light, labelPx, cols, all, idx);
+            String m1 = todayMask(c), m2 = tomorrowMask(c);
+            String mask = m1 == null && m2 == null ? null : (m1 != null ? m1 : NO_MASK) + (m2 != null ? m2 : NO_MASK);
+            return drawSlots(all.substring(idx, idx + 48), day0 + idx * 1800000L, true, w, h, light, labelPx, cols, all, idx,
+                    mask == null ? null : mask.substring(idx, idx + 48));
         }
-        return drawSlots(today, day0, true, w, h, light, labelPx, cols, today, 0);
+        return drawSlots(today, day0, true, w, h, light, labelPx, cols, today, 0, todayMask(c));
     }
 
     /** true, якщо головна смуга зараз у ковзному режимі (тоді окрема смуга «завтра» не потрібна). */
@@ -633,6 +701,12 @@ public final class Data {
      */
     public static Bitmap drawSlots(String slots, long start, boolean markNow, int w, int h, boolean light, int labelPx, int[] cols,
                                    String ctx, int ctxOff) {
+        return drawSlots(slots, start, markNow, w, h, light, labelPx, cols, ctx, ctxOff, null);
+    }
+
+    /** mask — клітинки, змінені в останньому оновленні графіка ('1'): обводяться кольором «зараз». */
+    public static Bitmap drawSlots(String slots, long start, boolean markNow, int w, int h, boolean light, int labelPx, int[] cols,
+                                   String ctx, int ctxOff, String mask) {
         w = Math.max(48, w);
         h = Math.max(labelPx + 6, h);
         int barH = labelPx > 0 ? h - labelPx - 2 : h;
@@ -669,6 +743,20 @@ public final class Data {
                 p.setColor(midnightMark ? acc : txt);
                 float tx = Math.min(Math.max(x, labelPx * 0.6f), w - labelPx * 0.6f);
                 cv.drawText(midnightMark ? "0" : String.valueOf(hr == 0 && i == 48 ? 24 : hr), tx, h - 2, p);
+            }
+        }
+        // Змінені клітинки — обведення кольором акценту
+        if (mask != null && mask.length() == 48) {
+            Paint mp = new Paint(Paint.ANTI_ALIAS_FLAG);
+            mp.setStyle(Paint.Style.STROKE);
+            mp.setStrokeWidth(Math.max(2f, w / 260f));
+            mp.setColor(light ? Color.rgb(230, 81, 0) : Color.rgb(255, 202, 40));
+            float sw0 = mp.getStrokeWidth() / 2f;
+            for (int i = 0; i < 48; ) {
+                if (mask.charAt(i) != '1') { i++; continue; }
+                int j = i; while (j < 48 && mask.charAt(j) == '1') j++;
+                cv.drawRoundRect(new android.graphics.RectF(i * cw + sw0, sw0, j * cw - sw0, barH - sw0), r, r, mp);
+                i = j;
             }
         }
         // Позначка «зараз»: яскрава, з темним обведенням — щоб не зливалася з будь-якою темою.

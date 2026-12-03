@@ -189,7 +189,8 @@ public final class Widgets {
         int wDp = 300;
         if (o != null && o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) > 0) wDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
         int wPx = Math.min(1080, (int) ((wDp - 20) * d));
-        return Data.drawSlots(slots, Data.midnight(System.currentTimeMillis()), false, wPx, (int) (12 * d), light, 0, Data.widgetBarColors(c));
+        return Data.drawSlots(slots, Data.midnight(System.currentTimeMillis()), false, wPx, (int) (12 * d), light, 0, Data.widgetBarColors(c),
+                null, 0, Data.tomorrowMask(c));
     }
 
     /**

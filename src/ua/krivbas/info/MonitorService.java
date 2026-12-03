@@ -82,8 +82,9 @@ public final class MonitorService {
                         "Група " + Data.group(c) + ": " + Data.offTomorrowText(c), false);
             } else if (st.getBoolean("sched_changed_flag", false)) {
                 st.edit().putBoolean("sched_changed_flag", false).apply();
+                String diff = st.getString("sched_diff", "");
                 Notif.show(c, Notif.ID_SCHED, Notif.CH_POWER, "📅 Графік змінено",
-                        "Група " + Data.group(c) + ". " + Data.powerLine(c), false);
+                        "Група " + Data.group(c) + ": " + (diff.length() > 0 ? diff + "." : Data.powerLine(c)), false);
             }
         } catch (Exception ex) {
             st.edit().putString("sched_err", Data.errText(ex)).putLong("sched_next", now + 2 * 60000L).apply();   // повтор через 2 хв
@@ -132,7 +133,8 @@ public final class MonitorService {
         PendingIntent wpi = pi(c, 8, ACTION_WARN);
         boolean warned = st.getLong("warned_off", 0) == pw.nextOffAt;
         long at = Long.MAX_VALUE;
-        if (pw.nextOffAt - now >= 60000L && pw.now != '2' && !warned && Data.opt(c, "n_outage"))
+        boolean chargeDue = Data.opt(c, "n_charge") && st.getLong("charge_warned", 0) != pw.nextOffAt;
+        if (pw.nextOffAt - now >= 60000L && pw.now != '2' && ((!warned && Data.opt(c, "n_outage")) || chargeDue))
             at = Math.max(pw.nextOffAt - 30 * 60000L, now + 5000);
         if (pw.nextChangeAt > now)
             at = Math.min(at, pw.nextChangeAt + 20000L);              // трохи після перемикання (і віджети перемалювати)
@@ -174,15 +176,37 @@ public final class MonitorService {
         }
         st.edit().putString("pw_state", String.valueOf(p.now)).putLong("pw_next", p.nextChangeAt).apply();
 
-        // 2) попередження за 30 хв
-        if (!Data.opt(c, "n_outage")) return;
+        // 2) попередження за 30 хв (і нагадування зарядитися)
         if (p.nextOffAt <= 0 || p.now == '2') return;
         long left = p.nextOffAt - now;
         if (left < 60000L || left > 31 * 60000L) return;
+        chargeCheck(c, p, left);
+        if (!Data.opt(c, "n_outage")) return;
         if (st.getLong("warned_off", 0) == p.nextOffAt) return;
         st.edit().putLong("warned_off", p.nextOffAt).apply();
         String end = p.nextOffEnd > 0 ? " до " + Data.hm(p.nextOffEnd) : "";
         Notif.show(c, Notif.ID_POWER, Notif.CH_POWER, "⚡ Через " + Math.round(left / 60000.0) + " хв відключення",
                 "З " + Data.hm(p.nextOffAt) + end + " (група " + Data.group(c) + ").", false);
+    }
+
+    /** Мало заряду перед відключенням і телефон не заряджається — нагадати. */
+    static void chargeCheck(Context c, Data.Power p, long left) {
+        if (!Data.opt(c, "n_charge")) return;
+        SharedPreferences st = Data.st(c);
+        if (st.getLong("charge_warned", 0) == p.nextOffAt) return;
+        int lvl = -1; boolean charging = false;
+        try {
+            android.os.BatteryManager bm = (android.os.BatteryManager) c.getSystemService(Context.BATTERY_SERVICE);
+            lvl = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY);
+            charging = bm.isCharging();
+        } catch (Throwable ignored) { }
+        st.edit().putLong("charge_warned", p.nextOffAt).apply();
+        int lim = 50;
+        try { lim = Integer.parseInt(Data.cfg(c).getString("charge_min", "50")); } catch (Exception ignored) { }
+        if (lvl < 0 || lvl >= lim || charging) return;
+        String dur = p.nextOffEnd > p.nextOffAt ? " на " + MainActivity.fmtH((p.nextOffEnd - p.nextOffAt) / 3600000.0) : "";
+        Notif.show(c, Notif.ID_CHARGE, Notif.CH_POWER, "🔋 Постав телефон на зарядку",
+                "Через " + Math.round(left / 60000.0) + " хв без світла" + dur
+                        + (p.nextOffEnd > 0 ? " (до " + Data.hm(p.nextOffEnd) + ")" : "") + ". Заряд " + lvl + "%.", false);
     }
 }

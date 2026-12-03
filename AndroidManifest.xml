@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="ua.krivbas.info"
-    android:versionCode="38"
-    android:versionName="5.8">
+    android:versionCode="39"
+    android:versionName="5.9">
 
     <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="28" />
 
@@ -30,6 +30,8 @@
         </activity>
 
         <receiver android:name=".TickReceiver" android:exported="false" />
+        <provider android:name=".ShareProvider" android:authorities="ua.krivbas.info.share"
+            android:exported="false" android:grantUriPermissions="true" />
 
         <receiver android:name=".BootReceiver">
             <intent-filter>

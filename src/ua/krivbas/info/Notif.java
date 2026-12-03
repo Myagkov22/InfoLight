@@ -17,9 +17,20 @@ public final class Notif {
 
     public static final String CH_ALERT = "alerts_msg";
     public static final String CH_POWER = "power";
+    public static final String CH_QUIET = "power_quiet";
+
+    /** Зараз тихі години? (налаштування quiet, quiet_from, quiet_to — години) */
+    public static boolean quietNow(Context c) {
+        if (!Data.opt(c, "quiet")) return false;
+        int f = 23, t = 7;
+        try { f = Integer.parseInt(Data.cfg(c).getString("quiet_from", "23")); t = Integer.parseInt(Data.cfg(c).getString("quiet_to", "7")); }
+        catch (Exception ignored) { }
+        int h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        return f == t ? false : f < t ? (h >= f && h < t) : (h >= f || h < t);
+    }
     public static final String CH_SERVICE = "bg_min";
 
-    public static final int ID_SERVICE = 1, ID_ALERT = 2, ID_POWER = 3, ID_SCHED = 4, ID_SWITCH = 5, ID_EMERG = 6;
+    public static final int ID_SERVICE = 1, ID_ALERT = 2, ID_POWER = 3, ID_SCHED = 4, ID_SWITCH = 5, ID_EMERG = 6, ID_CHARGE = 7;
 
     public static void ensureChannels(Context c) {
         if (Build.VERSION.SDK_INT < 26) return;
@@ -53,6 +64,12 @@ public final class Notif {
         }
         Object p = newChannel(chCls, CH_POWER, "Світло і графіки", 4);
         if (p != null) invoke(create, nm, p);
+        Object q = newChannel(chCls, CH_QUIET, "Світло і графіки — тихі години", 2 /* IMPORTANCE_LOW: без звуку */);
+        if (q != null) {
+            call(chCls, q, "setSound", new Class<?>[]{Uri.class, AudioAttributes.class}, null, null);
+            call(chCls, q, "enableVibration", new Class<?>[]{boolean.class}, false);
+            invoke(create, nm, q);
+        }
         try { NotificationManager.class.getMethod("deleteNotificationChannel", String.class).invoke(nm, "service"); }
         catch (Throwable ignored) { }
         // з 5.8 постійного сповіщення немає — канал фонової роботи прибираємо
@@ -104,8 +121,10 @@ public final class Notif {
     }
 
     public static void show(Context c, int id, String ch, String title, String text, boolean alarm) {
-        String key = id == ID_ALERT ? "n_alert" : id == ID_POWER ? "n_outage" : id == ID_SCHED ? "n_sched" : id == ID_SWITCH ? "n_switch" : id == ID_EMERG ? "n_emerg" : null;
+        String key = id == ID_ALERT ? "n_alert" : id == ID_POWER ? "n_outage" : id == ID_SCHED ? "n_sched" : id == ID_SWITCH ? "n_switch" : id == ID_EMERG ? "n_emerg" : id == ID_CHARGE ? "n_charge" : null;
         if (key != null && !Data.opt(c, key)) return;
+        boolean quiet = id != 99 && CH_POWER.equals(ch) && quietNow(c);
+        if (quiet) ch = CH_QUIET;
         Notification.Builder b = builder(c, ch)
                 .setSmallIcon(R.drawable.ic_stat_bolt)
                 .setContentTitle(title)
@@ -115,7 +134,8 @@ public final class Notif {
                 .setContentIntent(openApp(c))
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setPriority(Notification.PRIORITY_HIGH)
-                .setDefaults(Notification.DEFAULT_ALL);
+                .setDefaults(quiet ? 0 : Notification.DEFAULT_ALL);
+        if (quiet) b.setPriority(Notification.PRIORITY_LOW);
         if (alarm) b.setCategory(Notification.CATEGORY_MESSAGE).setColor(Color.rgb(198, 40, 40));
         ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).notify(id, b.build());
     }
