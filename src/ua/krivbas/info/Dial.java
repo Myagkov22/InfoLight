@@ -72,8 +72,6 @@ public final class Dial {
         // точка тривоги
         int dotC = "A".equals(alert) ? Color.rgb(229, 57, 53) : "P".equals(alert) ? Color.rgb(239, 108, 0)
                 : "N".equals(alert) ? Color.rgb(67, 160, 71) : Color.rgb(120, 120, 120);
-        p.setColor(dotC);
-        cv.drawCircle(w - S * 0.1f, S * 0.1f, S * 0.032f, p);
 
         String today = InfoWidget.currentDaySlots(c);
         String tm = Data.tomorrowSlots(c);

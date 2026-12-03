@@ -31,6 +31,10 @@ public final class Notif {
             create = NotificationManager.class.getMethod("createNotificationChannel", chCls);
         } catch (Throwable t) { return; }
 
+        for (String old : new String[]{"alerts", "alerts_msg"})   // тривоги прибрано з застосунку
+            try { NotificationManager.class.getMethod("deleteNotificationChannel", String.class).invoke(nm, old); }
+            catch (Throwable ignored) { }
+        if (false) {
         // старий канал «як будильник» прибираємо (налаштування каналу змінити не можна — лише новий id)
         try { NotificationManager.class.getMethod("deleteNotificationChannel", String.class).invoke(nm, "alerts"); }
         catch (Throwable ignored) { }
@@ -45,6 +49,7 @@ public final class Notif {
             call(chCls, a, "enableVibration", new Class<?>[]{boolean.class}, true);
             call(chCls, a, "setLockscreenVisibility", new Class<?>[]{int.class}, Notification.VISIBILITY_PUBLIC);
             invoke(create, nm, a);
+        }
         }
         Object p = newChannel(chCls, CH_POWER, "Світло і графіки", 4);
         if (p != null) invoke(create, nm, p);

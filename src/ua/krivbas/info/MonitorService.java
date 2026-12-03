@@ -27,10 +27,7 @@ public class MonitorService extends Service {
     }
 
     /** Інтервал оновлення графіка. */
-    static long schedEvery(Context c) {
-        String m = Data.updMode(c);
-        return "fast".equals(m) ? 10 * 60000L : "normal".equals(m) ? 15 * 60000L : 30 * 60000L;
-    }
+    static long schedEvery(Context c) { return 30 * 60000L; }
 
     private HandlerThread thread;
     private Handler h;
@@ -95,7 +92,7 @@ public class MonitorService extends Service {
     }
 
     void applyWakeLock() {
-        boolean want = Data.realtime(this);
+        boolean want = false;   // постійне неспання більше не потрібне
         if (want && wl == null) {
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
             wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "krivbas:monitor");
@@ -157,52 +154,6 @@ public class MonitorService extends Service {
         if (!f && !screenOn && Data.sleepWhenOff(this)) {   // режим сну: поки екран вимкнений — жодних запитів
             warnCheck();
             return;
-        }
-
-        // --- Тривога ---
-        long alertEvery = alertEvery(this);
-        if (f || now - lastAlert >= alertEvery - 1000) {
-            lastAlert = now;
-            try {
-                String nw = Data.fetchAlert(this);
-                String old = st.getString("alert", "");
-                String where = Data.alertWhere(this, false);
-                // змінили область/район/токен — це не тривога і не відбій, лише новий стан без сповіщення
-                String ow = st.getString("alert_where", "");
-                boolean sameWhere = ow.length() == 0 || where.equals(ow);   // після оновлення з 4.x поле ще пусте
-                boolean known = old.length() > 0 && sameWhere;
-                boolean oldOn = "A".equals(old) || "P".equals(old);
-                boolean newOn = "A".equals(nw) || "P".equals(nw);
-                SharedPreferences.Editor e = st.edit().putString("alert", nw).putString("alert_err", "")
-                        .putString("alert_where", where);
-                long src = st.getLong("alert_changed", 0);             // час зміни за джерелом
-                boolean srcOk = src > 0 && src <= now + 60000L;
-                if (newOn && !oldOn) {
-                    long since = srcOk ? Math.min(src, now) : now;
-                    e.putLong("alert_since", since).apply();
-                    if (known) {
-                        boolean late = now - since > 10 * 60000L;       // помітили із запізненням (сон, нема мережі)
-                        Notif.show(this, Notif.ID_ALERT, Notif.CH_ALERT,
-                                "A".equals(nw) ? "🚨 Повітряна тривога" : "⚠️ Часткова тривога",
-                                where + (late ? " — триває з " : " — з ") + Data.hm(since)
-                                        + (late ? "" : ". Пройдіть в укриття."), true);
-                    }
-                } else if (!newOn && oldOn) {
-                    long since = st.getLong("alert_since", 0);
-                    long end = srcOk && src > since ? Math.min(src, now) : now;
-                    e.putLong("alert_since", 0).apply();
-                    if (known) {
-                        String dur = since > 0 && end > since ? " (тривала " + Data.dur(end - since) + ")" : "";
-                        Notif.show(this, Notif.ID_ALERT, Notif.CH_ALERT, "✅ Відбій тривоги",
-                                where + " — відбій о " + Data.hm(end) + dur, false);
-                    }
-                } else {
-                    if (newOn && srcOk && src <= now) e.putLong("alert_since", src);
-                    e.apply();
-                }
-            } catch (Exception ex) {
-                st.edit().putString("alert_err", Data.errText(ex)).apply();
-            }
         }
 
         // --- Графік ---
@@ -267,7 +218,7 @@ public class MonitorService extends Service {
                 android.app.PendingIntent.FLAG_UPDATE_CURRENT | 0x04000000);
         if (!screenOn && Data.sleepWhenOff(this)) { am0.cancel(tpi); return; }   // спимо до розблокування
 
-        long next = Math.min(lastAlert + alertEvery(this), lastSched + schedEvery(this));
+        long next = lastSched + schedEvery(this);
         next = Math.max(next, System.currentTimeMillis() + 15000);
         Intent i = new Intent(this, TickReceiver.class);
         android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(this, 7, i,
@@ -317,8 +268,7 @@ public class MonitorService extends Service {
                 : p.now == '2' ? "🕯 Світла нема" + (p.nextChangeAt > 0 ? " · до " + Data.hm(p.nextChangeAt) : "")
                 : "Графіка на зараз немає";
         String a = Data.st(this).getString("alert", "");
-        if (Data.opt(this, "n_alert") && ("A".equals(a) || "P".equals(a))) return Data.alertShort(this) + " · " + pw;
-        return pw;
+                return pw;
     }
 
     void updateWidgetsIfChanged() {

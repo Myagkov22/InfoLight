@@ -100,7 +100,7 @@ public class MainActivity extends Activity {
 
         // ---------- Плитки ----------
         LinearLayout r1 = row(l);
-        tAlert = tile(r1);
+        tAlert = tile(r1); tAlert.setVisibility(View.GONE);
         tAlertBig = tv("…", 20, true, Color.WHITE); tAlert.addView(tAlertBig);
         tAlertSub = tv("", 12, false, Color.argb(220, 255, 255, 255)); tAlert.addView(tAlertSub);
         LinearLayout tp = tile(r1);
@@ -160,7 +160,6 @@ public class MainActivity extends Activity {
         chips(bWidgets, new String[]{"о 22:00", "через 1 год 15 хв"}, new String[]{"at", "left"}, "time_fmt", "at",
                 new Runnable() { public void run() { applyWidgets(); }});
         sub(bWidgets, "Показувати");
-        sw(bWidgets, "show_alert", "Тривога", true);
         sw(bWidgets, "show_power", "Світло", true);
         sw(bWidgets, "show_bar", "Смуга графіка", true);
         sw(bWidgets, "show_tomorrow", "Окрема смуга «завтра» (4×2, режим «Доба»)", true);
@@ -177,14 +176,13 @@ public class MainActivity extends Activity {
 
         // 1 Сповіщення
         LinearLayout n = section(l, "🔔", "Сповіщення"); sNotif = lastSummary;
-        sw(n, "n_alert", "Тривога і відбій", false);
         sw(n, "n_outage", "За 30 хв до відключення", false);
         sw(n, "n_switch", "Коли вмикають / вимикають світло", false);
         sw(n, "n_sched", "Зміна графіка", false);
         LinearLayout nr = row(n);
-        nr.addView(btn("Звук тривоги", new View.OnClickListener() { public void onClick(View v) { openAlertChannel(); }}), weight());
+        nr.addView(btn("Звук", new View.OnClickListener() { public void onClick(View v) { openAlertChannel(); }}), weight());
         nr.addView(btn("Тест", new View.OnClickListener() { public void onClick(View v) {
-            Notif.show(MainActivity.this, 99, Notif.CH_ALERT, "🚨 Тест", "Сповіщення працюють.", true);
+            Notif.show(MainActivity.this, 99, Notif.CH_POWER, "⚡ Тест", "Сповіщення працюють.", false);
         }}), weight());
 
         // 2 Відключення
@@ -218,57 +216,11 @@ public class MainActivity extends Activity {
             public void onNothingSelected(AdapterView<?> a) { }
         });
 
-        // 3 Тривога
-        LinearLayout a = section(l, "🚨", "Тривога"); sAlert = lastSummary;
-        sub(a, "Область");
-        spOblast = new Spinner(this);
-        List<String> obl = new ArrayList<String>();
-        for (String[] r : Regions.ALL) obl.add(r[0]);
-        spOblast.setAdapter(adapter(obl));
-        spOblast.setSelection(Math.max(0, obl.indexOf(Data.aOblast(this))));
-        a.addView(spOblast);
-        sub(a, "Район");
-        spRaion = new Spinner(this); a.addView(spRaion);
-        fillRaions(Data.aOblast(this));
-        spOblast.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            public void onItemSelected(AdapterView<?> av, View v, int pos, long id) {
-                if (loading) return;
-                String o = String.valueOf(av.getItemAtPosition(pos));
-                if (o.equals(Data.aOblast(MainActivity.this))) return;
-                cfg.edit().putString("alert_oblast", o).putString("alert_raion", "").apply();
-                fillRaions(o);
-                alertChanged();
-            }
-            public void onNothingSelected(AdapterView<?> av) { }
-        });
-        spRaion.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            public void onItemSelected(AdapterView<?> av, View v, int pos, long id) {
-                if (loading) return;
-                String r = pos == 0 ? "" : String.valueOf(av.getItemAtPosition(pos));
-                if (r.equals(Data.aRaion(MainActivity.this))) return;
-                cfg.edit().putString("alert_raion", r).apply();
-                alertChanged();
-            }
-            public void onNothingSelected(AdapterView<?> av) { }
-        });
-        tvAlertMode = hint(""); a.addView(tvAlertMode);
-        sub(a, "Токен alerts.in.ua (для району)");
-        etToken = field("вставте токен", cfg.getString("token", "")); a.addView(etToken);
-        LinearLayout ar = row(a);
-        ar.addView(btn("Зберегти", new View.OnClickListener() { public void onClick(View v) {
-            cfg.edit().putString("token", etToken.getText().toString().trim()).apply();
-            alertChanged(); toast("Збережено");
-        }}), weight());
-        ar.addView(btn("Отримати", new View.OnClickListener() { public void onClick(View v) { open("https://tally.so/r/nGYpkO"); }}), weight());
-
         // 6 Фон
         LinearLayout f = section(l, "⚙️", "Робота у фоні"); sBg = lastSummary;
-        sub(f, "Як часто оновлювати");
-        chips(f, new String[]{"Економний", "Звичайний", "Швидкий"}, new String[]{"eco", "normal", "fast"}, "upd_mode", "eco",
-                new Runnable() { public void run() { MonitorService.start(MainActivity.this, true); refreshSummaries(); }});
-        tvMode = hint(""); f.addView(tvMode);
+        tvMode = hint("Графік перевіряється кожні 30 хв. Попередження і перемикання — точно за часом з графіка."); f.addView(tvMode);
         sw(f, "sleep_off", "Оновлювати лише при розблокуванні", false);
-        f.addView(hint("Поки екран вимкнений — жодних запитів. Попередження за 30 хв до відключення приходить усе одно, а тривога — після розблокування."));
+        f.addView(hint("Поки екран вимкнений — жодних запитів. Сповіщення за графіком приходять усе одно."));
         tvBattery = hint(""); f.addView(tvBattery);
         btnBatt = btn("Дозволити роботу у фоні", new View.OnClickListener() { public void onClick(View v) { askBattery(); }});
         f.addView(btnBatt);
@@ -278,7 +230,7 @@ public class MainActivity extends Activity {
         chips(lk, new String[]{"Pixel", "Темна", "AMOLED", "Світла"}, new String[]{"pixel", "dark", "amoled", "light"}, "app_theme", "pixel",
                 new Runnable() { public void run() { recreate(); }});
 
-        TextView foot = tv("alerts.in.ua · ubilling · svitlo.live", 11, false, cSub);
+        TextView foot = tv("svitlo.live · ДТЕК", 11, false, cSub);
         foot.setGravity(Gravity.CENTER);
         foot.setPadding(0, 18 * dp, 0, 0);
         l.addView(foot);
@@ -356,14 +308,6 @@ public class MainActivity extends Activity {
     void render() {
         Data.loadLabelMode(this);
         SharedPreferences st = Data.st(this);
-        // Тривога
-        String as = st.getString("alert", "?");
-        long since = st.getLong("alert_since", 0);
-        int aCol = "A".equals(as) ? Color.rgb(198, 40, 40) : "P".equals(as) ? Color.rgb(230, 81, 0)
-                : "N".equals(as) ? Color.rgb(46, 125, 50) : Color.rgb(90, 90, 95);
-        ((GradientDrawable) tAlert.getBackground()).setColor(aCol);
-        tAlertBig.setText("A".equals(as) ? "🚨 Тривога" : "P".equals(as) ? "⚠️ Часткова" : "N".equals(as) ? "✅ Тиша" : "… Тривога");
-        tAlertSub.setText(Data.alertWhere(this, true) + (since > 0 && !"N".equals(as) ? " · з " + Data.hm(since) : ""));
         // Світло
         Data.Power pw = Data.power(this);
         int bulb = Data.bulbRes(this);
@@ -393,8 +337,7 @@ public class MainActivity extends Activity {
         // Помилки
         StringBuilder err = new StringBuilder();
         String ae = st.getString("alert_err", ""), se = st.getString("sched_err", "");
-        if (ae.length() > 0) err.append("⚠ Тривога: ").append(ae).append('\n');
-        if (se.length() > 0) err.append("⚠ Графік: ").append(se).append('\n');
+                if (se.length() > 0) err.append("⚠ Графік: ").append(se).append('\n');
         tvErr.setText(err.toString().trim());
         tvErr.setVisibility(err.length() > 0 ? View.VISIBLE : View.GONE);
 
@@ -407,25 +350,16 @@ public class MainActivity extends Activity {
     void refreshSummaries() {
         SharedPreferences c = Data.cfg(this);
         int shown = 0;
-        for (String k : new String[]{"show_alert", "show_power", "show_bar", "show_tomorrow", "show_updated"}) if (c.getBoolean(k, true)) shown++;
-        sWidgets.setText(W_THEME_N[Math.max(0, idx(W_THEMES, Data.theme(this)))] + " · " + shown + " з 5");
+        for (String k : new String[]{"show_power", "show_bar", "show_tomorrow", "show_updated"}) if (c.getBoolean(k, true)) shown++;
+        sWidgets.setText(W_THEME_N[Math.max(0, idx(W_THEMES, Data.theme(this)))] + " · " + shown + " з 4");
         int on = 0;
-        for (String k : new String[]{"n_alert", "n_outage", "n_switch", "n_sched"}) if (c.getBoolean(k, true)) on++;
-        sNotif.setText(on + " з 4 увімкнено");
+        for (String k : new String[]{"n_outage", "n_switch", "n_sched"}) if (c.getBoolean(k, true)) on++;
+        sNotif.setText(on + " з 3 увімкнено");
         sPower.setText(Data.regionName(this) + " · " + (Data.group(this).length() > 0 ? Data.group(this) : "—"));
-        boolean tok = Data.token(this).length() > 0;
-        sAlert.setText(Data.alertWhere(this, true) + (tok ? "" : " · без токена"));
         boolean ib = ignoringBattery();
-        String um = Data.updMode(this);
-        sBg.setText((ib ? "✅ " : "⚠ ") + ("fast".equals(um) ? "Швидкий" : "normal".equals(um) ? "Звичайний" : "Економний"));
-        tvMode.setText("fast".equals(um) ? "Тривога кожні 30–60 с, графік — 10 хв. Телефон не засинає — витрата батареї найбільша."
-                : "normal".equals(um) ? "Тривога щохвилини, графік — 15 хв. Телефон засинає між перевірками."
-                : "Тривога кожні 5 хв, графік — 30 хв. Найменша витрата батареї.");
+        sBg.setText((ib ? "✅ " : "⚠ ") + "кожні 30 хв");
         String at = c.getString("app_theme", "pixel");
         sLook.setText("pixel".equals(at) ? "Pixel (кольори шпалер)" : "light".equals(at) ? "Світла" : "amoled".equals(at) ? "AMOLED" : "Темна");
-        String mode = "Перевіряється: " + Data.alertWhere(this, false) + " · кожні " + (MonitorService.alertEvery(this) / 1000) + " с";
-        if (!tok && Data.aRaion(this).length() > 0) mode += "\nБез токена — лише по області.";
-        tvAlertMode.setText(mode);
         tvBattery.setText(ib ? "✅ Роботу у фоні дозволено" : "⚠ Оптимізація батареї увімкнена");
         btnBatt.setVisibility(ib ? View.GONE : View.VISIBLE);   // кнопка лише коли ще не дозволено
     }
@@ -515,7 +449,7 @@ public class MainActivity extends Activity {
         try {
             Intent i = new Intent("android.settings.CHANNEL_NOTIFICATION_SETTINGS");
             i.putExtra("android.provider.extra.APP_PACKAGE", getPackageName());
-            i.putExtra("android.provider.extra.CHANNEL_ID", Notif.CH_ALERT);
+            i.putExtra("android.provider.extra.CHANNEL_ID", Notif.CH_POWER);
             startActivity(i);
         } catch (Throwable t) {
             startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));

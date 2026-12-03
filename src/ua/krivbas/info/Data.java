@@ -425,7 +425,7 @@ public final class Data {
     public static String updatedLine(Context c) {
         long a = st(c).getLong("alert_checked", 0);
         long s = st(c).getLong("sched_updated", 0);
-        return "тривога " + (a > 0 ? hm(a) : "—") + " · графік " + (s > 0 ? hm(s) : "—");
+        return "оновлено " + (s > 0 ? hm(s) : "—");
     }
 
     // ---------------- СМУГА ГРАФІКА ----------------
