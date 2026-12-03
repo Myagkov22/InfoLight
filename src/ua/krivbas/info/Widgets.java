@@ -90,7 +90,7 @@ public final class Widgets {
             v.setInt(R.id.root, "setBackgroundResource", bgRes(theme));
         }
 
-        boolean sA = false, sP = Data.opt(c, "show_power");
+        boolean sA = false, sP = true;   // світло показується завжди
 
         vis(v, R.id.tv_alert, false);
         vis(v, R.id.tv_power, sP);

@@ -172,7 +172,6 @@ public class MainActivity extends Activity {
         chips(bWidgets, new String[]{"о 22:00", "через 1 год 15 хв"}, new String[]{"at", "left"}, "time_fmt", "at",
                 new Runnable() { public void run() { applyWidgets(); }});
         sub(bWidgets, "Показувати");
-        sw(bWidgets, "show_power", "Світло", true);
         sw(bWidgets, "show_bar", "Смуга графіка", true);
         sw(bWidgets, "show_tomorrow", "Окрема смуга «завтра» (4×2, режим «Доба»)", true);
         sw(bWidgets, "show_updated", "Час оновлення", true);
@@ -191,10 +190,6 @@ public class MainActivity extends Activity {
         sw(n, "n_outage", "За 30 хв до відключення", false);
         sw(n, "n_switch", "Коли вмикають / вимикають світло", false);
         sw(n, "n_sched", "Зміна графіка", false);
-        sw(n, "n_charge", "Нагадати зарядити телефон перед відключенням", false);
-        n.addView(hint("За 30 хв до відключення, якщо телефон не на зарядці і заряд нижчий за:"));
-        chips(n, new String[]{"30%", "50%", "70%", "90%"}, new String[]{"30", "50", "70", "90"}, "charge_min", "50",
-                new Runnable() { public void run() { refreshSummaries(); }});
         sw(n, "quiet", "Тихі години — сповіщення без звуку", false);
         n.addView(hint("З"));
         chips(n, new String[]{"21:00", "22:00", "23:00", "00:00"}, new String[]{"21", "22", "23", "0"}, "quiet_from", "23",
@@ -362,11 +357,11 @@ public class MainActivity extends Activity {
     void refreshSummaries() {
         SharedPreferences c = Data.cfg(this);
         int shown = 0;
-        for (String k : new String[]{"show_power", "show_bar", "show_tomorrow", "show_updated"}) if (c.getBoolean(k, true)) shown++;
-        sWidgets.setText(W_THEME_N[Math.max(0, idx(W_THEMES, Data.theme(this)))] + " · " + shown + " з 4");
+        for (String k : new String[]{"show_bar", "show_tomorrow", "show_updated"}) if (c.getBoolean(k, true)) shown++;
+        sWidgets.setText(W_THEME_N[Math.max(0, idx(W_THEMES, Data.theme(this)))] + " · " + shown + " з 3");
         int on = 0;
-        for (String k : new String[]{"n_outage", "n_switch", "n_sched", "n_charge"}) if (c.getBoolean(k, true)) on++;
-        sNotif.setText(on + " з 4 увімкнено" + (c.getBoolean("quiet", true)
+        for (String k : new String[]{"n_outage", "n_switch", "n_sched"}) if (c.getBoolean(k, true)) on++;
+        sNotif.setText(on + " з 3 увімкнено" + (c.getBoolean("quiet", true)
                 ? " · тихо " + c.getString("quiet_from", "23") + ":00–" + c.getString("quiet_to", "7") + ":00" : ""));
         sPower.setText(Data.regionName(this) + " · " + (Data.group(this).length() > 0 ? Data.group(this) : "—"));
     }
