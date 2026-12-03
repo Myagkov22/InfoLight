@@ -435,7 +435,18 @@ public class MainActivity extends Activity {
         android.graphics.Canvas cv = new android.graphics.Canvas(big);
         int y = pad + 46;
         y = drawText(cv, tp, "⚡ " + head, pad, y, 46, true, fg, barW) + 46;
-        y = drawText(cv, tp, region + " · " + Data.powerLine(this), pad, y, 32, false, fg2, barW) + 30;
+        y = drawText(cv, tp, region, pad, y, 32, false, fg2, barW) + 52;
+        // стан світла з лампочкою, як у застосунку
+        int bulbR = Data.bulbRes(this);
+        int bx = pad;
+        if (bulbR != 0) {
+            android.graphics.drawable.Drawable bd = getResources().getDrawable(bulbR);
+            int bs = 44;
+            bd.setBounds(pad, y - bs + 6, pad + bs, y + 6);
+            bd.draw(cv);
+            bx = pad + bs + 10;
+        }
+        y = drawText(cv, tp, bulbR != 0 ? Data.noIcon(Data.powerLine(this)) : Data.powerLine(this), bx, y, 34, false, fg, barW - (bx - pad)) + 30;
         android.graphics.Bitmap main = Data.mainBar(this, barW, barH + lab + 2, light, lab);
         cv.drawBitmap(main, pad, y, null);
         y += main.getHeight() + 20;

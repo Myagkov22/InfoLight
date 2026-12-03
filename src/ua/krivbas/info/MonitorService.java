@@ -84,7 +84,7 @@ public final class MonitorService {
                 st.edit().putBoolean("sched_changed_flag", false).apply();
                 String diff = st.getString("sched_diff", "");
                 Notif.show(c, Notif.ID_SCHED, Notif.CH_POWER, "📅 Графік змінено",
-                        "Група " + Data.group(c) + ": " + (diff.length() > 0 ? diff + "." : Data.powerLine(c)), false);
+                        "Група " + Data.group(c) + ": " + (diff.length() > 0 ? diff + "." : Data.noIcon(Data.powerLine(c))), false);
             }
         } catch (Exception ex) {
             st.edit().putString("sched_err", Data.errText(ex)).putLong("sched_next", now + 2 * 60000L).apply();   // повтор через 2 хв
@@ -168,10 +168,10 @@ public final class MonitorService {
         if (Data.opt(c, "n_switch") && prev != '0' && p.now != '0' && p.now != prev
                 && expected > 0 && expected <= now + 60000L && now - expected < 15 * 60000L) {
             if (p.now == '2')
-                Notif.show(c, Notif.ID_SWITCH, Notif.CH_POWER, "🕯 Відключення за графіком",
+                Notif.show(c, Notif.ID_SWITCH, Notif.CH_POWER, R.drawable.ic_bulb_off, "Відключення за графіком",
                         "Світла нема" + (p.nextChangeAt > 0 ? " до " + Data.hm(p.nextChangeAt) : "") + " (група " + Data.group(c) + ").", false);
             else
-                Notif.show(c, Notif.ID_SWITCH, Notif.CH_POWER, "💡 Світло за графіком",
+                Notif.show(c, Notif.ID_SWITCH, Notif.CH_POWER, R.drawable.ic_bulb_on, "Світло за графіком",
                         "Увімкнення о " + Data.hm(expected) + (p.nextOffAt > 0 ? ". Наступне відкл. " + Dial.range(p.nextOffAt, p.nextOffEnd) : "") + ".", false);
         }
         st.edit().putString("pw_state", String.valueOf(p.now)).putLong("pw_next", p.nextChangeAt).apply();

@@ -120,7 +120,10 @@ public final class Notif {
         return b.build();
     }
 
-    public static void show(Context c, int id, String ch, String title, String text, boolean alarm) {
+    public static void show(Context c, int id, String ch, String title, String text, boolean alarm) { show(c, id, ch, 0, title, text, alarm); }
+
+    /** big — картинка-лампочка праворуч у сповіщенні (0 — без неї). */
+    public static void show(Context c, int id, String ch, int big, String title, String text, boolean alarm) {
         String key = id == ID_ALERT ? "n_alert" : id == ID_POWER ? "n_outage" : id == ID_SCHED ? "n_sched" : id == ID_SWITCH ? "n_switch" : id == ID_EMERG ? "n_emerg" : id == ID_CHARGE ? "n_charge" : null;
         if (key != null && !Data.opt(c, key)) return;
         boolean quiet = id != 99 && CH_POWER.equals(ch) && quietNow(c);
@@ -136,6 +139,7 @@ public final class Notif {
                 .setPriority(Notification.PRIORITY_HIGH)
                 .setDefaults(quiet ? 0 : Notification.DEFAULT_ALL);
         if (quiet) b.setPriority(Notification.PRIORITY_LOW);
+        if (big != 0) try { b.setLargeIcon(android.graphics.BitmapFactory.decodeResource(c.getResources(), big)); } catch (Throwable ignored) { }
         if (alarm) b.setCategory(Notification.CATEGORY_MESSAGE).setColor(Color.rgb(198, 40, 40));
         ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).notify(id, b.build());
     }
