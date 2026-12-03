@@ -124,7 +124,7 @@ public final class Notif {
 
     /** big — картинка-лампочка праворуч у сповіщенні (0 — без неї). */
     public static void show(Context c, int id, String ch, int big, String title, String text, boolean alarm) {
-        String key = id == ID_ALERT ? "n_alert" : id == ID_POWER ? "n_outage" : id == ID_SCHED ? "n_sched" : id == ID_SWITCH ? "n_switch" : id == ID_EMERG ? "n_emerg" : id == ID_CHARGE ? "n_charge" : null;
+        String key = id == ID_ALERT ? "n_alert" : id == ID_POWER ? "n_outage" : id == ID_SCHED ? "n_sched" : id == ID_SWITCH ? "n_switch" : id == ID_CHARGE ? "n_charge" : null;
         if (key != null && !Data.opt(c, key)) return;
         boolean quiet = id != 99 && CH_POWER.equals(ch) && quietNow(c);
         if (quiet) ch = CH_QUIET;

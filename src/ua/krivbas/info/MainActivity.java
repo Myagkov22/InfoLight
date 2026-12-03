@@ -180,7 +180,6 @@ public class MainActivity extends Activity {
         sw(n, "n_outage", "За 30 хв до відключення", false);
         sw(n, "n_switch", "Коли вмикають / вимикають світло", false);
         sw(n, "n_sched", "Зміна графіка", false);
-        sw(n, "n_emerg", "Екстрені відключення", false);
         sw(n, "n_charge", "Нагадати зарядити телефон перед відключенням", false);
         n.addView(hint("За 30 хв до відключення, якщо телефон не на зарядці і заряд нижчий за:"));
         chips(n, new String[]{"30%", "50%", "70%", "90%"}, new String[]{"30", "50", "70", "90"}, "charge_min", "50",
@@ -353,7 +352,6 @@ public class MainActivity extends Activity {
                 // помилку показуємо лише коли збереженого графіка на сьогодні нема або він старший за 6 год
         long upd = st.getLong("sched_updated", 0);
         boolean cacheOk = Data.power(this).now != '0' && System.currentTimeMillis() - upd < 6 * 3600000L;
-        if (Data.emergency(this)) err.append("⚠ Екстрені відключення — графік черги зараз може не діяти\n");
         if (se.length() > 0 && !cacheOk) err.append("⚠ Графік: ").append(se).append('\n');
         tvErr.setText(err.toString().trim());
         tvErr.setVisibility(err.length() > 0 ? View.VISIBLE : View.GONE);
@@ -370,8 +368,8 @@ public class MainActivity extends Activity {
         for (String k : new String[]{"show_power", "show_bar", "show_tomorrow", "show_updated"}) if (c.getBoolean(k, true)) shown++;
         sWidgets.setText(W_THEME_N[Math.max(0, idx(W_THEMES, Data.theme(this)))] + " · " + shown + " з 4");
         int on = 0;
-        for (String k : new String[]{"n_outage", "n_switch", "n_sched", "n_emerg", "n_charge"}) if (c.getBoolean(k, true)) on++;
-        sNotif.setText(on + " з 5 увімкнено" + (c.getBoolean("quiet", true)
+        for (String k : new String[]{"n_outage", "n_switch", "n_sched", "n_charge"}) if (c.getBoolean(k, true)) on++;
+        sNotif.setText(on + " з 4 увімкнено" + (c.getBoolean("quiet", true)
                 ? " · тихо " + c.getString("quiet_from", "23") + ":00–" + c.getString("quiet_to", "7") + ":00" : ""));
         sPower.setText(Data.regionName(this) + " · " + (Data.group(this).length() > 0 ? Data.group(this) : "—"));
         boolean ib = ignoringBattery();

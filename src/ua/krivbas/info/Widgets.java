@@ -91,11 +91,7 @@ public final class Widgets {
 
         boolean sA = false, sP = Data.opt(c, "show_power");
 
-        // «Екстрені відключення» — помаранчевий підпис під графіком (як у застосунку); плашка вгорі не потрібна
-        boolean em = Data.emergency(c);
-        sA = em;
         vis(v, R.id.tv_alert, false);
-        vis(v, R.id.tv_emerg, em);
         vis(v, R.id.tv_power, sP);
         int bulb = Data.bulbRes(c);
         vis(v, R.id.iv_bulb, sP && bulb != 0);
@@ -103,7 +99,6 @@ public final class Widgets {
         v.setTextColor(R.id.tv_power, fg);
 
         if (kind == FULL) {
-            v.setTextViewText(R.id.tv_alert, "⚠ Екстрені відключення · графік може не діяти");
             String off = Data.offToday(c);
             v.setTextViewText(R.id.tv_power, (bulb != 0 ? Data.noIcon(Data.powerLine(c)) : Data.powerLine(c)) + (off.length() > 0 ? " · " + off : ""));
             boolean sB = sP && Data.opt(c, "show_bar");
@@ -119,7 +114,6 @@ public final class Widgets {
             v.setTextColor(R.id.tv_updated, fg2);
             v.setTextViewText(R.id.tv_updated, Data.updatedLine(c));
         } else if (kind == STRIP) {
-            v.setTextViewText(R.id.tv_alert, "⚠ ЕКСТРЕНІ");
             String ps = bulb != 0 ? Data.noIcon(Data.powerShort(c)) : Data.powerShort(c);
             String g = Data.group(c);
             v.setTextViewText(R.id.tv_power, ps + (g.length() > 0 ? " · гр. " + g : ""));
@@ -153,7 +147,6 @@ public final class Widgets {
             if (mh > 0) hDp = mh;
         }
         int used = 20 + 22 + 6;                // відступи + рядок світла
-        if (sA) used += 15;   // рядок «Екстрені відключення»
         if (sU) used += 14;
         if (sT) used += 27;                   // «завтра» + тонка смуга
         int availDp = Math.max(26, Math.min(160, hDp - used - 6));
@@ -208,8 +201,6 @@ public final class Widgets {
         int availDp = Math.max(34, hDp - 12 - 19 - 3);   // відступи + рядок тексту + проміжок
         int labDp = 13;
         int barDp = Math.max(10, Math.min(Data.barHeight(c), availDp - labDp - 6));   // висота з налаштувань — не змінюється
-        // «Екстрені відключення» займає лише вільний відступ під підписами, смуга лишається тієї ж висоти
-        if (Data.emergency(c)) availDp = Math.max(barDp + labDp + 2, availDp - 18);
         int wPx = Math.min(1080, (int) ((wDp - 16) * d));
         android.graphics.Bitmap inner = Data.mainBar(c, wPx, (int) ((barDp + labDp + 2) * d), light, (int) (labDp * d));
         int outH = (int) (availDp * d);

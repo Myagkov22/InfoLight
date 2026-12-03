@@ -239,7 +239,6 @@ public final class Data {
     /** Розібрана відповідь джерела графіка. */
     static final class Sched {
         String dToday = "", dTomorrow = "", today, tomorrow, groups = "", src = "main";
-        Boolean emergency;          // null — джерело не повідомляє
         boolean groupFound = true;
     }
 
@@ -252,10 +251,7 @@ public final class Data {
         if (s == null || !hasData(s.today)) {
             try {
                 Sched b = fetchBackup(c);
-                if (b != null && hasData(b.today)) {
-                    if (s != null && b.emergency == null) b.emergency = s.emergency;
-                    s = b;
-                }
+                if (b != null && hasData(b.today)) s = b;
             } catch (Exception ignored) { }
         }
         if (s == null) throw mainErr != null ? mainErr : new Exception("немає даних");
@@ -293,7 +289,6 @@ public final class Data {
         s.groupFound = g != null;
         s.today = slots(g == null ? null : g.optJSONObject(s.dToday));
         s.tomorrow = slots(g == null ? null : g.optJSONObject(s.dTomorrow));
-        s.emergency = reg.optBoolean("emergency", false);
         return s;
     }
 
@@ -344,9 +339,6 @@ public final class Data {
         s.groupFound = g != null;
         s.today = hourSlots(g);
         s.tomorrow = hourSlots(tm == null ? null : tm.optJSONObject(key));
-        JSONObject att = root.optJSONObject("attention");
-        String at = att == null ? "" : att.optString("text", "").toLowerCase(Locale.US);
-        if (at.indexOf("екстрен") >= 0 || at.indexOf("аварійн") >= 0) s.emergency = true;
         return s;
     }
 
@@ -412,18 +404,12 @@ public final class Data {
         boolean tmNew = sameGroup && hasData(tomorrow) && dTomorrow.length() > 0
                 && !dTomorrow.equals(p.getString("tm_notified", ""));
         if (hasData(tomorrow)) p.edit().putString("tm_notified", dTomorrow).apply();
-        // Екстрені відключення: сповіщення один раз, коли режим вмикається
-        boolean em = s.emergency != null ? s.emergency : p.getBoolean("emergency", false);
-        boolean emNew = em && !p.getBoolean("em_notified", false);
         p.edit().putString("date_today", dToday)
          .putString("date_tomorrow", dTomorrow)
          .putString("today", today)
          .putString("tomorrow", tomorrow)
          .putString("sched_group", gkey)
          .putString("sched_src", s.src)
-         .putBoolean("emergency", em)
-         .putBoolean("em_notified", em)
-         .putBoolean("emergency_new", emNew || (em && p.getBoolean("emergency_new", false)))
          .putBoolean("group_found", s.groupFound)
          .putString("groups", s.groups.length() > 0 ? s.groups : p.getString("groups", ""))
          .putLong("sched_updated", System.currentTimeMillis())
@@ -432,7 +418,6 @@ public final class Data {
          .apply();
     }
 
-    public static boolean emergency(Context c) { return st(c).getBoolean("emergency", false); }
 
     /** Маска змінених клітинок ('1' — змінено) з позиції from; null, якщо змін немає. */
     static String diffMask(String a, String b, int from) {
@@ -605,7 +590,7 @@ public final class Data {
         String g = "гр. " + group(c);
         if (!p.getBoolean("group_found", true)) return "Групу " + group(c) + " не знайдено. Є: " + p.getString("groups", "");
         Power w = power(c);
-        String em = "";   // екстрені відключення показує окрема плашка
+        String em = "";
         if (w.now == '1') return "💡 Світло є · " + (w.nextChangeAt > 0 ? "вимкнення " + when(c, w.nextChangeAt) : "відключень не заплановано") + " · " + g + em;
         if (w.now == '2') return "🕯 Немає світла · " + (w.nextChangeAt > 0 ? "увімкнення " + when(c, w.nextChangeAt) : "до кінця доби") + " · " + g + em;
         if (p.getLong("sched_updated", 0) == 0) return "Світло: завантаження… · " + g;

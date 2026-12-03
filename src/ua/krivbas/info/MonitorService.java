@@ -56,6 +56,8 @@ public final class MonitorService {
         // прибрати старе постійне сповіщення (від версій до 5.8)
         try { ((android.app.NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(Notif.ID_SERVICE); }
         catch (Throwable ignored) { }
+        try { ((android.app.NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).cancel(Notif.ID_EMERG); }   // екстрені — прибрано в 5.9.7
+        catch (Throwable ignored) { }
         if (ACTION_REFRESH.equals(action)) lastWidgetSig = "";
         if (!ACTION_WARN.equals(action)) maybeFetch(c, ACTION_REFRESH.equals(action));
         warnCheck(c);
@@ -71,11 +73,6 @@ public final class MonitorService {
         try {
             Data.fetchSchedule(c);
             st.edit().putString("sched_err", "").putLong("sched_next", now + SCHED_EVERY).apply();
-            if (st.getBoolean("emergency_new", false)) {
-                st.edit().putBoolean("emergency_new", false).apply();
-                Notif.show(c, Notif.ID_EMERG, Notif.CH_POWER, "⚠ Екстрені відключення",
-                        Data.regionName(c) + ": діють екстрені відключення — графік черги " + Data.group(c) + " зараз може не діяти.", false);
-            }
             if (st.getBoolean("tomorrow_new", false)) {
                 st.edit().putBoolean("tomorrow_new", false).putBoolean("sched_changed_flag", false).apply();
                 Notif.show(c, Notif.ID_SCHED, Notif.CH_POWER, "📅 Графік на завтра",
@@ -97,7 +94,7 @@ public final class MonitorService {
         long now = System.currentTimeMillis();
         long step = minuteTicks(c) ? 60000L : 1800000L;
         return st.getString("today", "") + st.getString("tomorrow", "") + st.getString("date_today", "") + "|" + Data.group(c)
-                + st.getString("sched_err", "") + st.getBoolean("emergency", false) + st.getString("sched_src", "") + "|"
+                + st.getString("sched_err", "") + st.getString("sched_src", "") + "|"
                 + Pal.widget(c).bg + "|" + (now / step) + "|" + st.getLong("sched_updated", 0);
     }
 

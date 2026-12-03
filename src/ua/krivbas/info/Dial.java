@@ -181,14 +181,6 @@ public final class Dial {
             text(cv, tp, l1, cx, top + rowH + lh * 0.8f, S * 0.045f, col[1], null);
             if (l2.length() > 0) text(cv, tp, l2, cx, top + rowH + lh * 1.8f, S * 0.04f, col[2], null);
         }
-        if (Data.emergency(c)) {   // екстрені відключення — червоний знак у куті
-            float er = S * 0.075f, ex = w - S * 0.12f, ey = S * 0.12f;
-            Paint ep = new Paint(Paint.ANTI_ALIAS_FLAG);
-            ep.setColor(Color.rgb(229, 57, 53));
-            cv.drawCircle(ex, ey, er, ep);
-            tp.setTextAlign(Paint.Align.CENTER);
-            text(cv, tp, "!", ex, ey + er * 0.42f, er * 1.25f, Color.WHITE, bold);
-        }
         return bm;
     }
 
