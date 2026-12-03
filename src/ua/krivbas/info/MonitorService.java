@@ -72,7 +72,7 @@ public final class MonitorService {
         if (!force && !screenOn(c) && Data.sleepWhenOff(c)) return;   // режим «лише при розблокуванні»
         try {
             Data.fetchSchedule(c);
-            st.edit().putString("sched_err", "").putLong("sched_next", now + SCHED_EVERY).apply();
+            st.edit().putString("sched_err", "").putInt("fail_n", 0).putLong("sched_next", now + SCHED_EVERY).apply();
             if (st.getBoolean("tomorrow_new", false)) {
                 st.edit().putBoolean("tomorrow_new", false).putBoolean("sched_changed_flag", false).apply();
                 Notif.show(c, Notif.ID_SCHED, Notif.CH_POWER, "📅 Графік на завтра",
@@ -84,7 +84,11 @@ public final class MonitorService {
                         "Група " + Data.group(c) + ": " + (diff.length() > 0 ? diff + "." : Data.noIcon(Data.powerLine(c))), false);
             }
         } catch (Exception ex) {
-            st.edit().putString("sched_err", Data.errText(ex)).putLong("sched_next", now + 2 * 60000L).apply();   // повтор через 2 хв
+            // повтор із наростаючою паузою: 2 → 5 → 15 → 30 хв (без інтернету в відключення не будимо телефон щодві хвилини)
+            int n = st.getInt("fail_n", 0);
+            long[] back = {2, 5, 15, 30};
+            long wait = back[Math.min(n, back.length - 1)] * 60000L;
+            st.edit().putString("sched_err", Data.errText(ex)).putInt("fail_n", n + 1).putLong("sched_next", now + wait).apply();
         }
     }
 
