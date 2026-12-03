@@ -15,7 +15,7 @@ import android.os.Build;
 public final class Notif {
     private Notif() {}
 
-    public static final String CH_ALERT = "alerts";
+    public static final String CH_ALERT = "alerts_msg";
     public static final String CH_POWER = "power";
     public static final String CH_SERVICE = "service";
 
@@ -31,17 +31,19 @@ public final class Notif {
             create = NotificationManager.class.getMethod("createNotificationChannel", chCls);
         } catch (Throwable t) { return; }
 
+        // старий канал «як будильник» прибираємо (налаштування каналу змінити не можна — лише новий id)
+        try { NotificationManager.class.getMethod("deleteNotificationChannel", String.class).invoke(nm, "alerts"); }
+        catch (Throwable ignored) { }
         Object a = newChannel(chCls, CH_ALERT, "Повітряні тривоги", 4 /* IMPORTANCE_HIGH */);
         if (a != null) {
-            Uri alarm = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+            // звичайний звук сповіщення, як у повідомлення
+            Uri snd = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
             AudioAttributes aa = new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
-            call(chCls, a, "setSound", new Class<?>[]{Uri.class, AudioAttributes.class}, alarm, aa);
+            call(chCls, a, "setSound", new Class<?>[]{Uri.class, AudioAttributes.class}, snd, aa);
             call(chCls, a, "enableVibration", new Class<?>[]{boolean.class}, true);
-            call(chCls, a, "setVibrationPattern", new Class<?>[]{long[].class}, (Object) new long[]{0, 600, 300, 600, 300, 600});
             call(chCls, a, "setLockscreenVisibility", new Class<?>[]{int.class}, Notification.VISIBILITY_PUBLIC);
-            call(chCls, a, "setBypassDnd", new Class<?>[]{boolean.class}, true);
             invoke(create, nm, a);
         }
         Object p = newChannel(chCls, CH_POWER, "Світло і графіки", 4);
@@ -86,7 +88,7 @@ public final class Notif {
     public static Notification service(Context c, String text) {
         return builder(c, CH_SERVICE)
                 .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
-                .setContentTitle("Кривбас Інфо працює")
+                .setContentTitle("InfoLight працює")
                 .setContentText(text)
                 .setOngoing(true)
                 .setPriority(Notification.PRIORITY_MIN)
@@ -105,12 +107,9 @@ public final class Notif {
                 .setAutoCancel(true)
                 .setContentIntent(openApp(c))
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
-                .setPriority(alarm ? Notification.PRIORITY_MAX : Notification.PRIORITY_HIGH)
+                .setPriority(Notification.PRIORITY_HIGH)
                 .setDefaults(Notification.DEFAULT_ALL);
-        if (alarm) {
-            b.setCategory(Notification.CATEGORY_ALARM).setColor(Color.rgb(198, 40, 40))
-             .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM));
-        }
+        if (alarm) b.setCategory(Notification.CATEGORY_MESSAGE).setColor(Color.rgb(198, 40, 40));
         ((NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).notify(id, b.build());
     }
 }

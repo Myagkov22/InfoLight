@@ -214,9 +214,20 @@ public final class Data {
         boolean sameDate = dToday.equals(p.getString("date_today", ""));
         String oldToday = p.getString("today", "");
         String oldTomorrow = p.getString("tomorrow", "");
-        boolean changed = sameGroup && sameDate && (
-                (hasData(oldToday) && !oldToday.equals(today))
-                || (hasData(tomorrow) && !oldTomorrow.equals(tomorrow)));
+        // Порожня відповідь (збій API) не вважається зміною і не затирає збережений графік.
+        if (hasData(oldToday) && !hasData(today) && sameDate && sameGroup) today = oldToday;
+        if (hasData(oldTomorrow) && !hasData(tomorrow) && sameDate && sameGroup) tomorrow = oldTomorrow;
+        // Зміна — лише якщо змінилось те, що ще попереду (минулі півгодини не рахуються).
+        Calendar cn = Calendar.getInstance();
+        int nowIdx = cn.get(Calendar.HOUR_OF_DAY) * 2 + (cn.get(Calendar.MINUTE) >= 30 ? 1 : 0);
+        boolean todayChanged = hasData(oldToday) && hasData(today) && today.length() == 48 && oldToday.length() == 48
+                && !oldToday.substring(nowIdx).equals(today.substring(nowIdx));
+        boolean tomorrowChanged = hasData(oldTomorrow) && hasData(tomorrow) && !oldTomorrow.equals(tomorrow);
+        boolean changed = sameGroup && sameDate && (todayChanged || tomorrowChanged);
+        // «Графік на завтра» — один раз на кожну дату
+        boolean tmNew = sameGroup && hasData(tomorrow) && dTomorrow.length() > 0
+                && !dTomorrow.equals(p.getString("tm_notified", ""));
+        if (hasData(tomorrow)) p.edit().putString("tm_notified", dTomorrow).apply();
         p.edit().putString("date_today", dToday)
          .putString("date_tomorrow", dTomorrow)
          .putString("today", today)
@@ -226,8 +237,8 @@ public final class Data {
          .putBoolean("group_found", g != null)
          .putString("groups", groups.toString())
          .putLong("sched_updated", System.currentTimeMillis())
-         .putBoolean("sched_changed_flag", changed || p.getBoolean("sched_changed_flag", false))
-         .putBoolean("tomorrow_new", sameGroup && sameDate && !hasData(oldTomorrow) && hasData(tomorrow))
+         .putBoolean("sched_changed_flag", (changed && !tmNew) || p.getBoolean("sched_changed_flag", false))
+         .putBoolean("tomorrow_new", tmNew || p.getBoolean("tomorrow_new", false))
          .apply();
     }
 
@@ -241,6 +252,30 @@ public final class Data {
             sb.append(v == 1 ? '1' : v == 2 ? '2' : '0');
         }
         return sb.toString();
+    }
+
+    /** «1 год 25 хв» */
+    public static String dur(long ms) {
+        long m = Math.max(1, ms / 60000L);
+        return m >= 60 ? (m / 60) + " год" + (m % 60 > 0 ? " " + (m % 60) + " хв" : "") : m + " хв";
+    }
+
+    /** Підсумок графіка на завтра: «відключення 08:00–11:30, 18:00–21:00 (6.5 год)» */
+    public static String offTomorrowText(Context c) {
+        String t = st(c).getString("tomorrow", "");
+        if (!hasData(t) || t.length() != 48) return "графік опубліковано.";
+        StringBuilder sb = new StringBuilder();
+        double h = 0;
+        for (int i = 0; i < 48; ) {
+            if (t.charAt(i) != '2') { i++; continue; }
+            int j = i; while (j < 48 && t.charAt(j) == '2') j++;
+            if (sb.length() > 0) sb.append(", ");
+            sb.append(String.format(Locale.US, "%02d:%02d–%02d:%02d", i / 2, i % 2 * 30, j / 2 % 24, j % 2 * 30));
+            h += (j - i) / 2.0;
+            i = j;
+        }
+        if (sb.length() == 0) return "відключень не заплановано.";
+        return "відключення " + sb + " (" + (h == Math.floor(h) ? String.valueOf((int) h) : String.valueOf(h)) + " год).";
     }
 
     public static boolean hasData(String s) { return s != null && (s.indexOf('1') >= 0 || s.indexOf('2') >= 0); }

@@ -166,25 +166,38 @@ public class MonitorService extends Service {
             try {
                 String nw = Data.fetchAlert(this);
                 String old = st.getString("alert", "");
+                String where = Data.alertWhere(this, false);
+                // змінили область/район/токен — це не тривога і не відбій, лише новий стан без сповіщення
+                String ow = st.getString("alert_where", "");
+                boolean sameWhere = ow.length() == 0 || where.equals(ow);   // після оновлення з 4.x поле ще пусте
+                boolean known = old.length() > 0 && sameWhere;
                 boolean oldOn = "A".equals(old) || "P".equals(old);
                 boolean newOn = "A".equals(nw) || "P".equals(nw);
-                SharedPreferences.Editor e = st.edit().putString("alert", nw).putString("alert_err", "");
-                long srcSince = Data.st(this).getLong("alert_changed", 0);
-                if (newOn && srcSince > 0 && srcSince <= now) e.putLong("alert_since", srcSince);   // точний час з джерела
+                SharedPreferences.Editor e = st.edit().putString("alert", nw).putString("alert_err", "")
+                        .putString("alert_where", where);
+                long src = st.getLong("alert_changed", 0);             // час зміни за джерелом
+                boolean srcOk = src > 0 && src <= now + 60000L;
                 if (newOn && !oldOn) {
-                    if (srcSince <= 0 || srcSince > now) e.putLong("alert_since", now);
-                    e.apply();
-                    String where = Data.alertWhere(this, false);
-                    Notif.show(this, Notif.ID_ALERT, Notif.CH_ALERT,
-                            "A".equals(nw) ? "🚨 ПОВІТРЯНА ТРИВОГА" : "⚠️ Часткова тривога",
-                            where + " — " + Data.hm(now) + ". Негайно пройдіть в укриття!", true);
+                    long since = srcOk ? Math.min(src, now) : now;
+                    e.putLong("alert_since", since).apply();
+                    if (known) {
+                        boolean late = now - since > 10 * 60000L;       // помітили із запізненням (сон, нема мережі)
+                        Notif.show(this, Notif.ID_ALERT, Notif.CH_ALERT,
+                                "A".equals(nw) ? "🚨 Повітряна тривога" : "⚠️ Часткова тривога",
+                                where + (late ? " — триває з " : " — з ") + Data.hm(since)
+                                        + (late ? "" : ". Пройдіть в укриття."), true);
+                    }
                 } else if (!newOn && oldOn) {
                     long since = st.getLong("alert_since", 0);
+                    long end = srcOk && src > since ? Math.min(src, now) : now;
                     e.putLong("alert_since", 0).apply();
-                    String dur = since > 0 ? " (тривала " + ((now - since) / 60000) + " хв)" : "";
-                    Notif.show(this, Notif.ID_ALERT, Notif.CH_POWER, "✅ Відбій тривоги",
-                            "Відбій о " + Data.hm(now) + dur, false);
+                    if (known) {
+                        String dur = since > 0 && end > since ? " (тривала " + Data.dur(end - since) + ")" : "";
+                        Notif.show(this, Notif.ID_ALERT, Notif.CH_ALERT, "✅ Відбій тривоги",
+                                where + " — відбій о " + Data.hm(end) + dur, false);
+                    }
                 } else {
+                    if (newOn && srcOk && src <= now) e.putLong("alert_since", src);
                     e.apply();
                 }
             } catch (Exception ex) {
@@ -201,11 +214,11 @@ public class MonitorService extends Service {
                 if (st.getBoolean("tomorrow_new", false)) {
                     st.edit().putBoolean("tomorrow_new", false).putBoolean("sched_changed_flag", false).apply();
                     Notif.show(this, Notif.ID_SCHED, Notif.CH_POWER, "📅 Графік на завтра",
-                            "Опубліковано графік на завтра для групи " + Data.group(this) + ". Відкрийте, щоб переглянути.", false);
+                            "Група " + Data.group(this) + ": " + Data.offTomorrowText(this), false);
                 } else if (st.getBoolean("sched_changed_flag", false)) {
                     st.edit().putBoolean("sched_changed_flag", false).apply();
                     Notif.show(this, Notif.ID_SCHED, Notif.CH_POWER, "📅 Графік змінено",
-                            "ДТЕК оновив графік для групи " + Data.group(this) + ". " + Data.powerLine(this), false);
+                            "Група " + Data.group(this) + ". " + Data.powerLine(this), false);
                 }
             } catch (Exception ex) {
                 lastSched = now - schedEvery(this) + 60000; // повтор через хвилину
@@ -240,7 +253,7 @@ public class MonitorService extends Service {
         long nowMs = System.currentTimeMillis();
         long warnAt = Math.max(pw.nextOffAt - 30 * 60000L, nowMs + 5000);
         boolean warned = Data.st(this).getLong("warned_off", 0) == pw.nextOffAt;
-        if (pw.nextOffAt > nowMs && !warned && Data.opt(this, "n_outage")) {
+        if (pw.nextOffAt - nowMs >= 60000L && pw.now != '2' && !warned && Data.opt(this, "n_outage")) {
             try { am0.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, warnAt, wpi); }
             catch (Throwable t) { am0.set(android.app.AlarmManager.RTC_WAKEUP, warnAt, wpi); }
         } else am0.cancel(wpi);
@@ -262,18 +275,19 @@ public class MonitorService extends Service {
 
     /** Попередження за 30 хв до відключення (з кешованого графіка, без інтернету). */
     void warnCheck() {
+        if (!Data.opt(this, "n_outage")) return;
         long now = System.currentTimeMillis();
         SharedPreferences st = Data.st(this);
         Data.Power p = Data.power(this);
-        if (p.nextOffAt > 0) {
-            long left = p.nextOffAt - now;
-            if (left > 0 && left <= 31 * 60000L && st.getLong("warned_off", 0) != p.nextOffAt) {
-                st.edit().putLong("warned_off", p.nextOffAt).apply();
-                Notif.show(this, Notif.ID_POWER, Notif.CH_POWER, "⚡ Через " + Math.max(1, left / 60000) + " хв відключення",
-                        "За графіком о " + Data.hm(p.nextOffAt) + " (група " + Data.group(this) + "). Зарядіть телефон і павербанк.", false);
-            }
-        }
-
+        if (p.nextOffAt <= 0 || p.now == '2') return;             // світла вже нема — попереджати нема про що
+        long left = p.nextOffAt - now;
+        // лише у вікні 31…1 хв до відключення; пізно помічене (сон) — не показуємо «через 0 хв»
+        if (left < 60000L || left > 31 * 60000L) return;
+        if (st.getLong("warned_off", 0) == p.nextOffAt) return;
+        st.edit().putLong("warned_off", p.nextOffAt).apply();
+        String end = p.nextOffEnd > 0 ? " до " + Data.hm(p.nextOffEnd) : "";
+        Notif.show(this, Notif.ID_POWER, Notif.CH_POWER, "⚡ Через " + Math.round(left / 60000.0) + " хв відключення",
+                "З " + Data.hm(p.nextOffAt) + end + " (група " + Data.group(this) + ").", false);
     }
 
     void updateWidgetsIfChanged() {
