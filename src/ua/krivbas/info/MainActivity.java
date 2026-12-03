@@ -418,22 +418,49 @@ public class MainActivity extends Activity {
         String tToday = "Сьогодні, " + dayName(local) + ": " + Data.offList(today);
         String tTm = tmOk ? "Завтра, " + dayName(st.getString("date_tomorrow", "")) + ": " + Data.offList(tm) : null;
 
-        // картинка: світла тема, щоб добре виглядала в будь-якому месенджері
+        // картинка — у темі й з налаштуваннями смуги віджета 4×2
+        Data.loadLabelMode(this);
+        String theme = Data.theme(this);
+        boolean pixel = "pixel".equals(theme);
+        Pal.W pw = pixel ? Pal.widget(this) : null;
+        boolean light = pixel ? pw.light : "light".equals(theme);
+        int fg = pixel ? pw.fg : light ? Color.rgb(32, 33, 36) : Color.WHITE;
+        int fg2 = pixel ? pw.fg2 : light ? Color.argb(140, 32, 33, 36) : Color.argb(150, 255, 255, 255);
         int W = 1080, pad = 48;
-        int barW = W - 2 * pad, barH = 96, lab = 30;
+        int barW = W - 2 * pad;
+        float k = barW / 300f;                                   // масштаб: смуга віджета ~300 dp
+        int lab = (int) (13 * k), barH = (int) (Data.barHeight(this) * k);
         android.graphics.Paint tp = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         android.graphics.Bitmap big = android.graphics.Bitmap.createBitmap(W, 2400, android.graphics.Bitmap.Config.ARGB_8888);
         android.graphics.Canvas cv = new android.graphics.Canvas(big);
-        cv.drawColor(Color.WHITE);
         int y = pad + 46;
-        y = drawText(cv, tp, "⚡ " + head, pad, y, 46, true, Color.rgb(33, 33, 33), barW) + 46;
-        y = drawText(cv, tp, region, pad, y, 32, false, Color.rgb(110, 110, 110), barW) + 76;
-        y = block(cv, tp, "Сьогодні, " + dayName(local), today, Data.midnight(System.currentTimeMillis()), true, Data.offList(today), pad, y, barW, barH, lab);
-        if (tTm != null)
-            y = block(cv, tp, "Завтра, " + dayName(st.getString("date_tomorrow", "")), tm, Data.midnight(System.currentTimeMillis()) + 86400000L,
-                    false, Data.offList(tm), pad, y, barW, barH, lab);
-        y = drawText(cv, tp, "InfoLight · оновлено " + Data.hm(st.getLong("sched_updated", System.currentTimeMillis())), pad, y, 26, false, Color.rgb(150, 150, 150), barW);
-        android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(big, 0, 0, W, Math.min(2400, y + pad));
+        y = drawText(cv, tp, "⚡ " + head, pad, y, 46, true, fg, barW) + 46;
+        y = drawText(cv, tp, region + " · " + Data.powerLine(this), pad, y, 32, false, fg2, barW) + 30;
+        android.graphics.Bitmap main = Data.mainBar(this, barW, barH + lab + 2, light, lab);
+        cv.drawBitmap(main, pad, y, null);
+        y += main.getHeight() + 20;
+        if (tmOk && !Data.rollingActive(this) && Data.cfg(this).getBoolean("show_tomorrow", true)) {
+            y = drawText(cv, tp, "Завтра", pad, y + 30, 30, false, fg2, barW) + 14;
+            android.graphics.Bitmap tb = Data.drawSlots(tm, Data.midnight(System.currentTimeMillis()), false, barW, (int) (12 * k), light, 0,
+                    Data.widgetBarColors(this), null, 0, Data.tomorrowMask(this));
+            cv.drawBitmap(tb, pad, y, null);
+            y += tb.getHeight() + 20;
+        }
+        y = drawText(cv, tp, tToday, pad, y + 50, 32, false, fg, barW);
+        if (tTm != null) y = drawText(cv, tp, tTm, pad, y + 46, 32, false, fg, barW);
+        y = drawText(cv, tp, "InfoLight · оновлено " + Data.hm(st.getLong("sched_updated", System.currentTimeMillis())), pad, y + 56, 26, false, fg2, barW);
+        int H = Math.min(2400, y + pad);
+        // фон як у віджета
+        android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(W, H, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas bc = new android.graphics.Canvas(bm);
+        if (pixel) bc.drawColor(pw.bg);
+        else {
+            bc.drawColor(light ? Color.WHITE : Color.rgb(24, 24, 28));     // підкладка під напівпрозорі теми
+            android.graphics.drawable.Drawable bgd = getResources().getDrawable(Widgets.bgRes(theme));
+            bgd.setBounds(0, 0, W, H);
+            bgd.draw(bc);
+        }
+        bc.drawBitmap(big, new android.graphics.Rect(0, 0, W, H), new android.graphics.Rect(0, 0, W, H), null);
 
         try {
             java.io.FileOutputStream os = new java.io.FileOutputStream(ShareProvider.file(this));
@@ -449,18 +476,6 @@ public class MainActivity extends Activity {
         i.setClipData(android.content.ClipData.newRawUri("grafik", u));
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         startActivity(Intent.createChooser(i, "Поділитися графіком"));
-    }
-
-    int block(android.graphics.Canvas cv, android.graphics.Paint tp, String title, String slots, long start, boolean now,
-              String list, int x, int y, int w, int h, int lab) {
-        y = drawText(cv, tp, title, x, y, 36, true, Color.rgb(33, 33, 33), w) + 14;
-        boolean sw = Data.labelSwitches;
-        Data.labelSwitches = false;       // на картинці — підписи кожні 3 години
-        android.graphics.Bitmap b = Data.drawSlots(slots, start, now, w, h + lab + 2, true, lab, null);
-        Data.labelSwitches = sw;
-        cv.drawBitmap(b, x, y, null);
-        y += h + lab + 2 + 44;
-        return drawText(cv, tp, list.substring(0, 1).toUpperCase() + list.substring(1), x, y, 32, false, Color.rgb(60, 60, 60), w) + 80;
     }
 
     static int wrapCount(android.graphics.Paint p, String s, int size, int w) {
