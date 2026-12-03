@@ -821,22 +821,40 @@ public final class Data {
                 }
             }
         }
-        // Підписи лише там, де світло вмикають або вимикають (15:00, 16:30 …), без накладань.
+        // Підписи лише там, де світло вмикають або вимикають (15:00, 16:30 …).
+        // Близькі підписи (напр. 6:00 і 7:30) не викидаємо, а розсуваємо в боки; риска лишається на точному часі.
         if (sw && labelPx > 0) {
-            float lastRight = -1000;
             p.setColor(txt);
+            java.util.List<float[]> ls = new java.util.ArrayList<float[]>();   // {x, ширина, tx}
+            java.util.List<String> lt = new java.util.ArrayList<String>();
             for (int i = 1; i < 48; i++) {
                 char a = slots.charAt(i - 1), b = slots.charAt(i);
                 if (a == b || a == '0' || b == '0') continue;
                 t.setTimeInMillis(start + i * 1800000L);
                 int hr = t.get(Calendar.HOUR_OF_DAY), mi = t.get(Calendar.MINUTE);
                 String lab = hr + ":" + (mi < 10 ? "0" : "") + mi;   // 15:00, 16:30
-                float tw = p.measureText(lab);
-                float x = i * cw;
-                float tx = Math.min(Math.max(x, tw / 2f + 1), w - tw / 2f - 1);
-                if (tx - tw / 2f < lastRight + labelPx * 0.4f) continue;
+                float tw = p.measureText(lab), x = i * cw;
+                ls.add(new float[]{x, tw, Math.min(Math.max(x, tw / 2f + 1), w - tw / 2f - 1)});
+                lt.add(lab);
+            }
+            float gap = labelPx * 0.3f;
+            int n = ls.size();
+            for (int i = 1; i < n; i++) {        // вправо — від попереднього
+                float[] q = ls.get(i - 1), c0 = ls.get(i);
+                c0[2] = Math.max(c0[2], q[2] + q[1] / 2f + gap + c0[1] / 2f);
+            }
+            for (int i = n - 1; i >= 0; i--) {   // уліво — від краю і наступного
+                float[] c0 = ls.get(i);
+                c0[2] = Math.min(c0[2], w - c0[1] / 2f - 1);
+                if (i < n - 1) { float[] q = ls.get(i + 1); c0[2] = Math.min(c0[2], q[2] - q[1] / 2f - gap - c0[1] / 2f); }
+            }
+            float lastRight = -1000;
+            for (int i = 0; i < n; i++) {
+                float[] c0 = ls.get(i);
+                float x = c0[0], tw = c0[1], tx = c0[2];
+                if (tx - tw / 2f < Math.max(0, lastRight + gap * 0.5f) - 0.5f || Math.abs(tx - x) > tw * 1.3f) continue;   // не вміщується
                 cv.drawRect(x - 0.75f, barH, x + 0.75f, barH + Math.max(2, labelPx * 0.2f), p);
-                cv.drawText(lab, tx, h - 2, p);
+                cv.drawText(lt.get(i), tx, h - 2, p);
                 lastRight = tx + tw / 2f;
             }
         }
