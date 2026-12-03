@@ -61,17 +61,25 @@ public class MainActivity extends Activity {
     private final List<LinearLayout> bodies = new ArrayList<LinearLayout>();
     private final List<TextView> chevrons = new ArrayList<TextView>();
 
+    /** Тема застосунку береться з теми віджетів: Стандартна / Світла / AMOLED, решта — темна. */
+    static String appTheme(android.content.Context c) {
+        String t = Data.theme(c);
+        return "pixel".equals(t) || "light".equals(t) || "amoled".equals(t) ? t : "dark";
+    }
+    private String shownTheme = "";
+
     static final String[] W_THEMES = {"pixel", "dark", "light", "clear", "amoled", "navy", "graphite", "forest"};
     static final String[] W_THEME_N = {"Стандартна", "Темна", "Світла", "Прозора", "AMOLED", "Синя", "Графіт", "Ліс"};
 
     @Override protected void onCreate(Bundle b) {
-        String appTheme = Data.cfg(this).getString("app_theme", "pixel");
+        String appTheme = appTheme(this);
         boolean pixelApp = "pixel".equals(appTheme);
         lightApp = pixelApp ? !Pal.night(this) : "light".equals(appTheme);
         if (pixelApp) setTheme(lightApp ? android.R.style.Theme_DeviceDefault_Light_NoActionBar : android.R.style.Theme_DeviceDefault_NoActionBar);
         else setTheme(lightApp ? android.R.style.Theme_Material_Light_NoActionBar : android.R.style.Theme_Material_NoActionBar);
         super.onCreate(b);
         palette(appTheme);
+        shownTheme = appTheme;
         dp = (int) getResources().getDisplayMetrics().density;
         getWindow().setStatusBarColor(cBg);
         getWindow().setNavigationBarColor(cBg);
@@ -128,7 +136,10 @@ public class MainActivity extends Activity {
         bWidgets = section(l, "🎨", "Віджети"); sWidgets = lastSummary;
         bWidgets.addView(hint("Додати: довге натискання на екрані → Віджети → InfoLight"));
         sub(bWidgets, "Тема");
-        chips(bWidgets, W_THEME_N, W_THEMES, "w_theme", "pixel", new Runnable() { public void run() { applyWidgets(); }});
+        chips(bWidgets, W_THEME_N, W_THEMES, "w_theme", "pixel", new Runnable() { public void run() {
+            applyWidgets();
+            if (!appTheme(MainActivity.this).equals(shownTheme)) recreate();   // застосунок — у темі віджетів
+        }});
         sub(bWidgets, "Смуга графіка");
         chips(bWidgets, new String[]{"Ковзна −2…+22 год", "Доба 0–24"}, new String[]{"roll", "day"}, "bar_mode", "roll",
                 new Runnable() { public void run() { applyWidgets(); }});
@@ -227,20 +238,6 @@ public class MainActivity extends Activity {
             }
             public void onNothingSelected(AdapterView<?> a) { }
         });
-
-        // 6 Фон
-        LinearLayout f = section(l, "⚙️", "Робота у фоні"); sBg = lastSummary;
-        tvMode = hint("Графік перевіряється кожні 30 хв. Попередження і перемикання — точно за часом з графіка."); f.addView(tvMode);
-        sw(f, "sleep_off", "Оновлювати лише при розблокуванні", false);
-        f.addView(hint("Поки екран вимкнений — жодних запитів, графік оновиться за кілька хвилин після розблокування. Сповіщення за графіком приходять усе одно."));
-        tvBattery = hint(""); f.addView(tvBattery);
-        btnBatt = btn("Дозволити роботу у фоні", new View.OnClickListener() { public void onClick(View v) { askBattery(); }});
-        f.addView(btnBatt);
-
-        // 7 Оформлення
-        LinearLayout lk = section(l, "🖌", "Оформлення застосунку"); sLook = lastSummary;
-        chips(lk, new String[]{"Стандартна", "Темна", "AMOLED", "Світла"}, new String[]{"pixel", "dark", "amoled", "light"}, "app_theme", "pixel",
-                new Runnable() { public void run() { recreate(); }});
 
         TextView foot = tv("svitlo.live · ДТЕК", 11, false, cSub);
         foot.setGravity(Gravity.CENTER);
@@ -372,19 +369,13 @@ public class MainActivity extends Activity {
         sNotif.setText(on + " з 4 увімкнено" + (c.getBoolean("quiet", true)
                 ? " · тихо " + c.getString("quiet_from", "23") + ":00–" + c.getString("quiet_to", "7") + ":00" : ""));
         sPower.setText(Data.regionName(this) + " · " + (Data.group(this).length() > 0 ? Data.group(this) : "—"));
-        boolean ib = ignoringBattery();
-        sBg.setText((ib ? "✅ " : "⚠ ") + "кожні 30 хв");
-        String at = c.getString("app_theme", "pixel");
-        sLook.setText("pixel".equals(at) ? "Стандартна (кольори шпалер)" : "light".equals(at) ? "Світла" : "amoled".equals(at) ? "AMOLED" : "Темна");
-        tvBattery.setText(ib ? "✅ Роботу у фоні дозволено" : "⚠ Оптимізація батареї увімкнена");
-        btnBatt.setVisibility(ib ? View.GONE : View.VISIBLE);   // кнопка лише коли ще не дозволено
     }
 
     android.graphics.Bitmap appBar(String slots, boolean now, int w) { return appBar(slots, now, w, null); }
 
     android.graphics.Bitmap appBar(String slots, boolean now, int w, String mask) {
         int[] cols = null;
-        if ("pixel".equals(Data.cfg(this).getString("app_theme", "pixel"))) {
+        if ("pixel".equals(appTheme(this))) {
             cols = new int[]{cAccent, cLine, Pal.sys(this, lightApp ? "system_neutral2_100" : "system_neutral2_700", cLine),
                     Color.argb(190, Color.red(cText), Color.green(cText), Color.blue(cText)),
                     Pal.sys(this, lightApp ? "system_accent3_500" : "system_accent3_200", Color.rgb(255, 202, 40))};
