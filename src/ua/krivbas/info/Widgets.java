@@ -205,7 +205,7 @@ public final class Widgets {
             if (mw > 0) wDp = mw;
             if (mh > 0) hDp = mh;
         }
-        int availDp = Math.max(34, hDp - 12 - 19 - 3 - (Data.emergency(c) ? 14 : 0));   // відступи + рядок тексту (+ «екстрені») + проміжок
+        int availDp = Math.max(34, hDp - 12 - 19 - 3 - (Data.emergency(c) ? 20 : 0));   // відступи + рядок тексту (+ «екстрені») + проміжок
         int labDp = 13;
         int barDp = Math.max(10, Math.min(Data.barHeight(c), availDp - labDp - 6));   // висота з налаштувань
         int wPx = Math.min(1080, (int) ((wDp - 16) * d));
