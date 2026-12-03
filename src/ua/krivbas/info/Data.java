@@ -236,15 +236,42 @@ public final class Data {
 
     // ---------------- ГРАФІК ----------------
     /** Завантажує графік і зберігає 48-символьні рядки ('1' світло, '2' нема, '0' невідомо). */
+    /** Розібрана відповідь джерела графіка. */
+    static final class Sched {
+        String dToday = "", dTomorrow = "", today, tomorrow, groups = "", src = "main";
+        Boolean emergency;          // null — джерело не повідомляє
+        boolean groupFound = true;
+    }
+
     public static void fetchSchedule(Context c) throws Exception {
         appCtx = c.getApplicationContext();
+        Sched s = null;
+        Exception mainErr = null;
+        try { s = fetchMain(c); } catch (Exception ex) { mainErr = ex; }
+        // Основне джерело впало або не дало графіка на сьогодні — пробуємо резервне.
+        if (s == null || !hasData(s.today)) {
+            try {
+                Sched b = fetchBackup(c);
+                if (b != null && hasData(b.today)) {
+                    if (s != null && b.emergency == null) b.emergency = s.emergency;
+                    s = b;
+                }
+            } catch (Exception ignored) { }
+        }
+        if (s == null) throw mainErr != null ? mainErr : new Exception("немає даних");
+        store(c, s);
+    }
+
+    /** Основне джерело: dtek-api.svitlo-proxy.workers.dev. */
+    static Sched fetchMain(Context c) throws Exception {
         JSONObject root = new JSONObject(get(URL_SCHEDULE));
         Object b = root.opt("body");
         if (b instanceof String) root = new JSONObject((String) b);
         else if (b instanceof JSONObject) root = (JSONObject) b;
 
-        String dToday = root.optString("date_today", "");
-        String dTomorrow = root.optString("date_tomorrow", "");
+        Sched s = new Sched();
+        s.dToday = root.optString("date_today", "");
+        s.dTomorrow = root.optString("date_tomorrow", "");
         JSONArray regions = root.getJSONArray("regions");
         JSONObject reg = null;
         String want = region(c);
@@ -259,21 +286,98 @@ public final class Data {
         st(c).edit().putString("regions_list", regList.toString()).apply();
         if (reg == null) throw new Exception("Регіон " + want + " не знайдено");
         JSONObject sched = reg.optJSONObject("schedule");
-        StringBuilder groups = new StringBuilder();
-        if (sched != null) {
-            List<String> ks = new ArrayList<String>();
-            Iterator<String> it = sched.keys();
-            while (it.hasNext()) ks.add(it.next());
-            java.util.Collections.sort(ks, new java.util.Comparator<String>() {
-                public int compare(String a, String b2) { return Double.compare(num(a), num(b2)); }
-            });
-            for (String k : ks) { if (groups.length() > 0) groups.append(", "); groups.append(k); }
-            if (group(c).length() == 0 && !ks.isEmpty()) cfg(c).edit().putString("group", ks.get(0)).apply();
-        }
+        List<String> ks = new ArrayList<String>();
+        if (sched != null) { Iterator<String> it = sched.keys(); while (it.hasNext()) ks.add(it.next()); }
+        s.groups = sortGroups(c, ks);
         JSONObject g = sched == null ? null : sched.optJSONObject(group(c));
-        String today = slots(g == null ? null : g.optJSONObject(dToday));
-        String tomorrow = slots(g == null ? null : g.optJSONObject(dTomorrow));
+        s.groupFound = g != null;
+        s.today = slots(g == null ? null : g.optJSONObject(s.dToday));
+        s.tomorrow = slots(g == null ? null : g.optJSONObject(s.dTomorrow));
+        s.emergency = reg.optBoolean("emergency", false);
+        return s;
+    }
 
+    /** Відповідність регіону основного джерела файлу резервного (github.com/Baskerville42/outage-data-ua). */
+    static String backupFile(String cpu) {
+        if ("dnipropetrovska-oblast".equals(cpu)) return "dnipro";
+        if ("kiivska-oblast".equals(cpu) || "kyivska-oblast".equals(cpu)) return "kyiv-region";
+        if ("odeska-oblast".equals(cpu)) return "odesa";
+        if (cpu.startsWith("kyiv") || cpu.startsWith("kiev") || cpu.startsWith("kiiv")) return "kyiv";
+        return null;
+    }
+
+    static final String URL_BACKUP = "https://raw.githubusercontent.com/Baskerville42/outage-data-ua/main/data/";
+
+    /** Резервне джерело: години 1…24, значення yes / no / first (перші 30 хв без світла) / second / maybe… */
+    static Sched fetchBackup(Context c) throws Exception {
+        String file = backupFile(region(c));
+        if (file == null) return null;
+        JSONObject root = new JSONObject(get(URL_BACKUP + file + ".json"));
+        JSONObject fact = root.getJSONObject("fact");
+        JSONObject data = fact.getJSONObject("data");
+        long t0 = fact.optLong("today", 0);
+        if (t0 == 0) return null;
+        SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        f.setTimeZone(java.util.TimeZone.getTimeZone("Europe/Kiev"));
+        Sched s = new Sched();
+        s.src = "backup";
+        s.dToday = f.format(new java.util.Date(t0 * 1000L));
+        s.dTomorrow = f.format(new java.util.Date((t0 + 86400L) * 1000L + 7200000L));   // +2 год — на випадок переходу часу
+        String key = "GPV" + group(c);
+        JSONObject td = data.optJSONObject(String.valueOf(t0));
+        JSONObject tm = null;
+        Iterator<String> it = data.keys();
+        while (it.hasNext()) {
+            String k = it.next();
+            try { long t = Long.parseLong(k); if (t > t0 && t - t0 < 2 * 86400L) tm = data.optJSONObject(k); } catch (Exception ignored) { }
+        }
+        if (td != null) {
+            List<String> ks = new ArrayList<String>();
+            Iterator<String> gi = td.keys();
+            while (gi.hasNext()) {
+                String g = gi.next();
+                if (g.startsWith("GPV") && num(g.substring(3)) < 1000) ks.add(g.substring(3));
+            }
+            s.groups = sortGroups(c, ks);
+        }
+        JSONObject g = td == null ? null : td.optJSONObject(key);
+        s.groupFound = g != null;
+        s.today = hourSlots(g);
+        s.tomorrow = hourSlots(tm == null ? null : tm.optJSONObject(key));
+        JSONObject att = root.optJSONObject("attention");
+        String at = att == null ? "" : att.optString("text", "").toLowerCase(Locale.US);
+        if (at.indexOf("екстрен") >= 0 || at.indexOf("аварійн") >= 0) s.emergency = true;
+        return s;
+    }
+
+    static String hourSlots(JSONObject day) {
+        StringBuilder sb = new StringBuilder(48);
+        for (int h = 1; h <= 24; h++) {
+            String v = day == null ? "" : day.optString(String.valueOf(h), "");
+            char a, b;
+            if ("yes".equals(v)) { a = '1'; b = '1'; }
+            else if ("no".equals(v) || "maybe".equals(v)) { a = '2'; b = '2'; }
+            else if ("first".equals(v) || "mfirst".equals(v)) { a = '2'; b = '1'; }
+            else if ("second".equals(v) || "msecond".equals(v)) { a = '1'; b = '2'; }
+            else { a = '0'; b = '0'; }
+            sb.append(a).append(b);
+        }
+        return sb.toString();
+    }
+
+    static String sortGroups(Context c, List<String> ks) {
+        java.util.Collections.sort(ks, new java.util.Comparator<String>() {
+            public int compare(String a, String b2) { return Double.compare(num(a), num(b2)); }
+        });
+        StringBuilder groups = new StringBuilder();
+        for (String k : ks) { if (groups.length() > 0) groups.append(", "); groups.append(k); }
+        if (group(c).length() == 0 && !ks.isEmpty()) cfg(c).edit().putString("group", ks.get(0)).apply();
+        return groups.toString();
+    }
+
+    static void store(Context c, Sched s) {
+        String dToday = s.dToday, dTomorrow = s.dTomorrow, today = s.today, tomorrow = s.tomorrow;
+        String want = region(c);
         SharedPreferences p = st(c);
         String gkey = want + "|" + group(c);
         boolean sameGroup = gkey.equals(p.getString("sched_group", ""));
@@ -289,24 +393,34 @@ public final class Data {
         boolean todayChanged = hasData(oldToday) && hasData(today) && today.length() == 48 && oldToday.length() == 48
                 && !oldToday.substring(nowIdx).equals(today.substring(nowIdx));
         boolean tomorrowChanged = hasData(oldTomorrow) && hasData(tomorrow) && !oldTomorrow.equals(tomorrow);
-        boolean changed = sameGroup && sameDate && (todayChanged || tomorrowChanged);
+        // Між джерелами можливі дрібні розбіжності — зміну рахуємо лише в межах одного джерела.
+        boolean sameSrc = s.src.equals(p.getString("sched_src", "main"));
+        boolean changed = sameGroup && sameDate && sameSrc && (todayChanged || tomorrowChanged);
         // «Графік на завтра» — один раз на кожну дату
         boolean tmNew = sameGroup && hasData(tomorrow) && dTomorrow.length() > 0
                 && !dTomorrow.equals(p.getString("tm_notified", ""));
         if (hasData(tomorrow)) p.edit().putString("tm_notified", dTomorrow).apply();
+        // Екстрені відключення: сповіщення один раз, коли режим вмикається
+        boolean em = s.emergency != null ? s.emergency : p.getBoolean("emergency", false);
+        boolean emNew = em && !p.getBoolean("em_notified", false);
         p.edit().putString("date_today", dToday)
          .putString("date_tomorrow", dTomorrow)
          .putString("today", today)
          .putString("tomorrow", tomorrow)
          .putString("sched_group", gkey)
-         .putBoolean("emergency", reg.optBoolean("emergency", false))
-         .putBoolean("group_found", g != null)
-         .putString("groups", groups.toString())
+         .putString("sched_src", s.src)
+         .putBoolean("emergency", em)
+         .putBoolean("em_notified", em)
+         .putBoolean("emergency_new", emNew || (em && p.getBoolean("emergency_new", false)))
+         .putBoolean("group_found", s.groupFound)
+         .putString("groups", s.groups.length() > 0 ? s.groups : p.getString("groups", ""))
          .putLong("sched_updated", System.currentTimeMillis())
          .putBoolean("sched_changed_flag", (changed && !tmNew) || p.getBoolean("sched_changed_flag", false))
          .putBoolean("tomorrow_new", tmNew || p.getBoolean("tomorrow_new", false))
          .apply();
     }
+
+    public static boolean emergency(Context c) { return st(c).getBoolean("emergency", false); }
 
     static double num(String s) { try { return Double.parseDouble(s); } catch (Exception e) { return 999; } }
 
@@ -426,7 +540,7 @@ public final class Data {
         String g = "гр. " + group(c);
         if (!p.getBoolean("group_found", true)) return "Групу " + group(c) + " не знайдено. Є: " + p.getString("groups", "");
         Power w = power(c);
-        String em = p.getBoolean("emergency", false) ? " · ⚠ аварійні" : "";
+        String em = "";   // екстрені відключення показує окрема плашка
         if (w.now == '1') return "💡 Світло є · " + (w.nextChangeAt > 0 ? "вимкнення " + when(c, w.nextChangeAt) : "відключень не заплановано") + " · " + g + em;
         if (w.now == '2') return "🕯 Немає світла · " + (w.nextChangeAt > 0 ? "увімкнення " + when(c, w.nextChangeAt) : "до кінця доби") + " · " + g + em;
         if (p.getLong("sched_updated", 0) == 0) return "Світло: завантаження… · " + g;
@@ -436,7 +550,7 @@ public final class Data {
     public static String updatedLine(Context c) {
         long a = st(c).getLong("alert_checked", 0);
         long s = st(c).getLong("sched_updated", 0);
-        return "оновлено " + (s > 0 ? hm(s) : "—");
+        return "оновлено " + (s > 0 ? hm(s) : "—") + ("backup".equals(st(c).getString("sched_src", "main")) ? " · резервне джерело" : "");
     }
 
     // ---------------- СМУГА ГРАФІКА ----------------

@@ -91,16 +91,12 @@ public final class Widgets {
 
         boolean sA = false, sP = Data.opt(c, "show_power");
 
-        vis(v, R.id.tv_alert, sA);
-        String ast = Data.st(c).getString("alert", "?");
-        if (pixel && !"A".equals(ast) && !"P".equals(ast)) {
-            // спокійний стан у стилі Pixel: без плашки, акцентним кольором
-            v.setInt(R.id.tv_alert, "setBackgroundResource", 0);
-            v.setTextColor(R.id.tv_alert, pw.calm);
-        } else {
-            v.setInt(R.id.tv_alert, "setBackgroundResource", Data.alertBg(c));
-            v.setTextColor(R.id.tv_alert, Color.WHITE);
-        }
+        // Плашка «Екстрені відключення» (місце колишньої плашки тривоги)
+        boolean em = Data.emergency(c);
+        sA = em;
+        vis(v, R.id.tv_alert, em);
+        v.setInt(R.id.tv_alert, "setBackgroundResource", R.drawable.bg_red);
+        v.setTextColor(R.id.tv_alert, Color.WHITE);
         vis(v, R.id.tv_power, sP);
         int bulb = Data.bulbRes(c);
         vis(v, R.id.iv_bulb, sP && bulb != 0);
@@ -108,7 +104,7 @@ public final class Widgets {
         v.setTextColor(R.id.tv_power, fg);
 
         if (kind == FULL) {
-            v.setTextViewText(R.id.tv_alert, Data.alertLine(c));
+            v.setTextViewText(R.id.tv_alert, "⚠ Екстрені відключення · графік може не діяти");
             String off = Data.offToday(c);
             v.setTextViewText(R.id.tv_power, (bulb != 0 ? Data.noIcon(Data.powerLine(c)) : Data.powerLine(c)) + (off.length() > 0 ? " · " + off : ""));
             boolean sB = sP && Data.opt(c, "show_bar");
@@ -124,7 +120,7 @@ public final class Widgets {
             v.setTextColor(R.id.tv_updated, fg2);
             v.setTextViewText(R.id.tv_updated, Data.updatedLine(c));
         } else if (kind == STRIP) {
-            v.setTextViewText(R.id.tv_alert, Data.alertTiny(c));
+            v.setTextViewText(R.id.tv_alert, "⚠ ЕКСТРЕНІ");
             String ps = bulb != 0 ? Data.noIcon(Data.powerShort(c)) : Data.powerShort(c);
             String g = Data.group(c);
             v.setTextViewText(R.id.tv_power, ps + (g.length() > 0 ? " · гр. " + g : ""));

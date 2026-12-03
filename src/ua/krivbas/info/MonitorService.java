@@ -162,6 +162,11 @@ public class MonitorService extends Service {
                 Data.fetchSchedule(this);
                 lastSched = now;
                 st.edit().putString("sched_err", "").apply();
+                if (st.getBoolean("emergency_new", false)) {
+                    st.edit().putBoolean("emergency_new", false).apply();
+                    Notif.show(this, Notif.ID_EMERG, Notif.CH_POWER, "⚠ Екстрені відключення",
+                            Data.regionName(this) + ": діють екстрені відключення — графік черги " + Data.group(this) + " зараз може не діяти.", false);
+                }
                 if (st.getBoolean("tomorrow_new", false)) {
                     st.edit().putBoolean("tomorrow_new", false).putBoolean("sched_changed_flag", false).apply();
                     Notif.show(this, Notif.ID_SCHED, Notif.CH_POWER, "📅 Графік на завтра",
@@ -190,7 +195,7 @@ public class MonitorService extends Service {
         long step = Data.countdown(this) || Widgets.hasDial(this) ? 60000L : 1800000L;   // коло показує хвилини   // відлік — щохвилини, інакше — щопівгодини
         return st.getString("alert", "") + st.getLong("alert_since", 0) + "|" + st.getString("today", "")
                 + st.getString("tomorrow", "") + st.getString("date_today", "") + "|" + Data.group(this)
-                + st.getString("sched_err", "") + "|" + Pal.widget(this).bg + "|" + (now / step) + "|" + st.getLong("alert_checked", 0) / 600000L;
+                + st.getString("sched_err", "") + st.getBoolean("emergency", false) + st.getString("sched_src", "") + "|" + Pal.widget(this).bg + "|" + (now / step) + "|" + st.getLong("alert_checked", 0) / 600000L;
     }
 
     /** Будильник, що розбудить телефон до наступної перевірки, навіть у глибокому сні. */

@@ -19,7 +19,7 @@ public final class Notif {
     public static final String CH_POWER = "power";
     public static final String CH_SERVICE = "bg_min";
 
-    public static final int ID_SERVICE = 1, ID_ALERT = 2, ID_POWER = 3, ID_SCHED = 4, ID_SWITCH = 5;
+    public static final int ID_SERVICE = 1, ID_ALERT = 2, ID_POWER = 3, ID_SCHED = 4, ID_SWITCH = 5, ID_EMERG = 6;
 
     public static void ensureChannels(Context c) {
         if (Build.VERSION.SDK_INT < 26) return;
@@ -108,7 +108,7 @@ public final class Notif {
     }
 
     public static void show(Context c, int id, String ch, String title, String text, boolean alarm) {
-        String key = id == ID_ALERT ? "n_alert" : id == ID_POWER ? "n_outage" : id == ID_SCHED ? "n_sched" : id == ID_SWITCH ? "n_switch" : null;
+        String key = id == ID_ALERT ? "n_alert" : id == ID_POWER ? "n_outage" : id == ID_SCHED ? "n_sched" : id == ID_SWITCH ? "n_switch" : id == ID_EMERG ? "n_emerg" : null;
         if (key != null && !Data.opt(c, key)) return;
         Notification.Builder b = builder(c, ch)
                 .setSmallIcon(R.drawable.ic_stat_bolt)

@@ -179,6 +179,7 @@ public class MainActivity extends Activity {
         sw(n, "n_outage", "За 30 хв до відключення", false);
         sw(n, "n_switch", "Коли вмикають / вимикають світло", false);
         sw(n, "n_sched", "Зміна графіка", false);
+        sw(n, "n_emerg", "Екстрені відключення", false);
         LinearLayout nr = row(n);
         nr.addView(btn("Звук", new View.OnClickListener() { public void onClick(View v) { openAlertChannel(); }}), weight());
         nr.addView(btn("Тест", new View.OnClickListener() { public void onClick(View v) {
@@ -340,6 +341,7 @@ public class MainActivity extends Activity {
                 // помилку показуємо лише коли збереженого графіка на сьогодні нема або він старший за 6 год
         long upd = st.getLong("sched_updated", 0);
         boolean cacheOk = Data.power(this).now != '0' && System.currentTimeMillis() - upd < 6 * 3600000L;
+        if (Data.emergency(this)) err.append("⚠ Екстрені відключення — графік черги зараз може не діяти\n");
         if (se.length() > 0 && !cacheOk) err.append("⚠ Графік: ").append(se).append('\n');
         tvErr.setText(err.toString().trim());
         tvErr.setVisibility(err.length() > 0 ? View.VISIBLE : View.GONE);
@@ -356,8 +358,8 @@ public class MainActivity extends Activity {
         for (String k : new String[]{"show_power", "show_bar", "show_tomorrow", "show_updated"}) if (c.getBoolean(k, true)) shown++;
         sWidgets.setText(W_THEME_N[Math.max(0, idx(W_THEMES, Data.theme(this)))] + " · " + shown + " з 4");
         int on = 0;
-        for (String k : new String[]{"n_outage", "n_switch", "n_sched"}) if (c.getBoolean(k, true)) on++;
-        sNotif.setText(on + " з 3 увімкнено");
+        for (String k : new String[]{"n_outage", "n_switch", "n_sched", "n_emerg"}) if (c.getBoolean(k, true)) on++;
+        sNotif.setText(on + " з 4 увімкнено");
         sPower.setText(Data.regionName(this) + " · " + (Data.group(this).length() > 0 ? Data.group(this) : "—"));
         boolean ib = ignoringBattery();
         sBg.setText((ib ? "✅ " : "⚠ ") + "кожні 30 хв");
