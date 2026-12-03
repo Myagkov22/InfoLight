@@ -103,15 +103,15 @@ public final class Widgets {
             String off = Data.offToday(c);
             v.setTextViewText(R.id.tv_power, (bulb != 0 ? Data.noIcon(Data.powerLine(c)) : Data.powerLine(c)) + (off.length() > 0 ? " · " + off : ""));
             boolean sB = sP && Data.opt(c, "show_bar");
-            String tm = sB && Data.opt(c, "show_tomorrow") && !Data.rollingActive(c) ? Data.tomorrowSlots(c) : null;
-            setBar(c, v, sB, light, opts, true, fullBar(c, opts, light, sA, Data.opt(c, "show_updated"), tm != null));
+            String tm = sB && !Data.rollingActive(c) ? Data.tomorrowSlots(c) : null;
+            setBar(c, v, sB, light, opts, true, fullBar(c, opts, light, sA, true, tm != null));
             vis(v, R.id.tv_tm_label, tm != null);
             vis(v, R.id.iv_bar_tm, tm != null);
             if (tm != null) {
                 v.setTextColor(R.id.tv_tm_label, fg2);
                 v.setImageViewBitmap(R.id.iv_bar_tm, tomorrowBar(c, opts, light, tm));
             }
-            vis(v, R.id.tv_updated, Data.opt(c, "show_updated"));
+            vis(v, R.id.tv_updated, true);
             v.setTextColor(R.id.tv_updated, fg2);
             v.setTextViewText(R.id.tv_updated, Data.updatedLine(c));
         } else if (kind == STRIP) {

@@ -50,7 +50,22 @@ public class MainActivity extends Activity {
     private TextView sWidgets, sNotif, sPower, sAlert, sBg, sLook;
     private LinearLayout bWidgets;
     // поля
-    private FrameLayout pvFull, pvStrip, pvDial;
+    private FrameLayout pvFull;
+    private TextView tvQuiet;
+
+    /** Тихі години: спершу «з», потім «до». */
+    void pickQuiet() {
+        final String[] from = {"21:00", "22:00", "23:00", "00:00"}, fromV = {"21", "22", "23", "0"};
+        final String[] to = {"06:00", "07:00", "08:00", "09:00"}, toV = {"6", "7", "8", "9"};
+        new android.app.AlertDialog.Builder(this).setTitle("Тихо з").setItems(from, new android.content.DialogInterface.OnClickListener() {
+            public void onClick(android.content.DialogInterface d, final int i) {
+                new android.app.AlertDialog.Builder(MainActivity.this).setTitle("Тихо до").setItems(to, new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d2, int j) {
+                        Data.cfg(MainActivity.this).edit().putString("quiet_from", fromV[i]).putString("quiet_to", toV[j]).apply();
+                        refreshSummaries();
+                    }}).show();
+            }}).show();
+    }
     private EditText etToken;
     private Spinner spGroup, spOblast, spRaion, spRegion;
     private TextView tvAlertMode, tvBattery, tvMode;
@@ -128,13 +143,11 @@ public class MainActivity extends Activity {
         l.addView(tvErr);
 
         // ---------- Налаштування ----------
-        TextView st = tv("Налаштування", 13, true, cSub);
-        st.setPadding(4 * dp, 16 * dp, 0, 4 * dp);
-        l.addView(st);
+        View gap = new View(this);
+        l.addView(gap, new LinearLayout.LayoutParams(1, 10 * dp));
 
         // 0 Віджети
         bWidgets = section(l, "🎨", "Віджети"); sWidgets = lastSummary;
-        bWidgets.addView(hint("Додати: довге натискання на екрані → Віджети → InfoLight"));
         sub(bWidgets, "Тема");
         chips(bWidgets, W_THEME_N, W_THEMES, "w_theme", "pixel", new Runnable() { public void run() {
             applyWidgets();
@@ -143,7 +156,6 @@ public class MainActivity extends Activity {
         sub(bWidgets, "Смуга графіка");
         chips(bWidgets, new String[]{"Ковзна −2…+22 год", "Доба 0–24"}, new String[]{"roll", "day"}, "bar_mode", "roll",
                 new Runnable() { public void run() { applyWidgets(); }});
-        bWidgets.addView(hint("Ковзна: щойно зʼявляється графік на завтра, смуга зсувається — 2 год до зараз і 22 год уперед."));
         sub(bWidgets, "Підписи під смугою");
         chips(bWidgets, new String[]{"Час увімк./вимк.", "Кожні 3 год"}, new String[]{"switch", "hours"}, "bar_labels", "switch",
                 new Runnable() { public void run() { Data.loadLabelMode(MainActivity.this); applyWidgets(); }});
@@ -167,23 +179,15 @@ public class MainActivity extends Activity {
             }
         });
         bWidgets.addView(sb);
-        bWidgets.addView(hint("Для обох віджетів. Якщо місця менше — смуга займе стільки, скільки вміщується."));
         sub(bWidgets, "Час перемикання світла");
         chips(bWidgets, new String[]{"о 22:00", "через 1 год 15 хв"}, new String[]{"at", "left"}, "time_fmt", "at",
                 new Runnable() { public void run() { applyWidgets(); }});
         sub(bWidgets, "Показувати");
         sw(bWidgets, "show_bar", "Смуга графіка", true);
-        sw(bWidgets, "show_tomorrow", "Окрема смуга «завтра» (4×2, режим «Доба»)", true);
-        sw(bWidgets, "show_updated", "Час оновлення", true);
         sub(bWidgets, "Превʼю");
-        pvFull = preview(bWidgets, "Повний 4×2", -1, 160);
-        pvStrip = preview(bWidgets, "Смуга 4×1", -1, 62);
-        sub(bWidgets, "Коло 2×2 — стиль");
-        chips(bWidgets, new String[]{"A · Доба", "B · Перемикання", "C · Сьогодні+завтра", "D · Стрілка"},
-                new String[]{"A", "B", "C", "D"}, "dial_style", "A", new Runnable() { public void run() { applyWidgets(); }});
-        chips(bWidgets, new String[]{"Сегменти", "Суцільні дуги"}, new String[]{"seg", "solid"}, "dial_arcs", "seg",
-                new Runnable() { public void run() { applyWidgets(); }});
-        pvDial = preview(bWidgets, "Коло 2×2", 170, 170);
+        chips(bWidgets, new String[]{"4×2", "4×1", "Коло 2×2", "Міні 1×1"}, new String[]{"full", "strip", "dial", "mini"}, "pv_kind", "full",
+                new Runnable() { public void run() { renderPreviews(); }});
+        pvFull = preview(bWidgets, "", -1, 160);
 
         // 1 Сповіщення
         LinearLayout n = section(l, "🔔", "Сповіщення"); sNotif = lastSummary;
@@ -191,17 +195,12 @@ public class MainActivity extends Activity {
         sw(n, "n_switch", "Коли вмикають / вимикають світло", false);
         sw(n, "n_sched", "Зміна графіка", false);
         sw(n, "quiet", "Тихі години — сповіщення без звуку", false);
-        n.addView(hint("З"));
-        chips(n, new String[]{"21:00", "22:00", "23:00", "00:00"}, new String[]{"21", "22", "23", "0"}, "quiet_from", "23",
-                new Runnable() { public void run() { refreshSummaries(); }});
-        n.addView(hint("До"));
-        chips(n, new String[]{"06:00", "07:00", "08:00", "09:00"}, new String[]{"6", "7", "8", "9"}, "quiet_to", "7",
-                new Runnable() { public void run() { refreshSummaries(); }});
+        tvQuiet = tv("", 14, false, cAccent);
+        tvQuiet.setPadding(0, 2 * dp, 0, 8 * dp);
+        n.addView(tvQuiet);
+        tvQuiet.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { pickQuiet(); }});
         LinearLayout nr = row(n);
         nr.addView(btn("Звук", new View.OnClickListener() { public void onClick(View v) { openAlertChannel(); }}), weight());
-        nr.addView(btn("Тест", new View.OnClickListener() { public void onClick(View v) {
-            Notif.show(MainActivity.this, 99, Notif.CH_POWER, "⚡ Тест", "Сповіщення працюють.", false);
-        }}), weight());
 
         // 2 Відключення
         LinearLayout p = section(l, "💡", "Відключення"); sPower = lastSummary;
@@ -234,10 +233,6 @@ public class MainActivity extends Activity {
             public void onNothingSelected(AdapterView<?> a) { }
         });
 
-        TextView foot = tv("svitlo.live · ДТЕК", 11, false, cSub);
-        foot.setGravity(Gravity.CENTER);
-        foot.setPadding(0, 18 * dp, 0, 0);
-        l.addView(foot);
 
         setContentView(sv);
         loading = false;
@@ -291,7 +286,17 @@ public class MainActivity extends Activity {
 
     void renderPreviews() {
         if (bWidgets.getVisibility() != View.VISIBLE) return;
-        put(pvFull, Widgets.FULL); put(pvStrip, Widgets.STRIP); put(pvDial, Widgets.DIAL);
+        String k = Data.cfg(this).getString("pv_kind", "full");
+        int kind = "strip".equals(k) ? Widgets.STRIP : "dial".equals(k) ? Widgets.DIAL : "mini".equals(k) ? -1 : Widgets.FULL;
+        int w = kind == Widgets.DIAL ? 170 * dp : kind == -1 ? 80 * dp : ViewGroup.LayoutParams.MATCH_PARENT;
+        int h = kind == Widgets.DIAL ? 170 * dp : kind == -1 ? 80 * dp : kind == Widgets.STRIP ? 62 * dp : 160 * dp;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) pvFull.getLayoutParams();
+        if (lp.width != w || lp.height != h) {
+            lp.width = w; lp.height = h; pvFull.setLayoutParams(lp);
+            pvFull.post(new Runnable() { public void run() { renderPreviews(); }});   // перемалювати з новим розміром
+            return;
+        }
+        put(pvFull, kind);
 
     }
 
@@ -302,7 +307,7 @@ public class MainActivity extends Activity {
             float d = getResources().getDisplayMetrics().density;
             o.putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, (int) (box.getWidth() > 0 ? box.getWidth() / d : 320));
             o.putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, (int) (box.getHeight() > 0 ? box.getHeight() / d : 150));
-            View v = Widgets.build(this, kind, o).apply(this, box);
+            View v = (kind == -1 ? MiniWidget.build(this, o) : Widgets.build(this, kind, o)).apply(this, box);
             box.addView(v, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         } catch (Throwable t) {
             box.addView(hint("Превʼю недоступне"));
@@ -356,11 +361,10 @@ public class MainActivity extends Activity {
 
     void refreshSummaries() {
         SharedPreferences c = Data.cfg(this);
-        int shown = 0;
-        for (String k : new String[]{"show_bar", "show_tomorrow", "show_updated"}) if (c.getBoolean(k, true)) shown++;
-        sWidgets.setText(W_THEME_N[Math.max(0, idx(W_THEMES, Data.theme(this)))] + " · " + shown + " з 3");
+        sWidgets.setText(W_THEME_N[Math.max(0, idx(W_THEMES, Data.theme(this)))] );
         int on = 0;
         for (String k : new String[]{"n_outage", "n_switch", "n_sched"}) if (c.getBoolean(k, true)) on++;
+        if (tvQuiet != null) tvQuiet.setText(c.getString("quiet_from", "23") + ":00–" + c.getString("quiet_to", "7") + ":00  ›");
         sNotif.setText(on + " з 3 увімкнено" + (c.getBoolean("quiet", true)
                 ? " · тихо " + c.getString("quiet_from", "23") + ":00–" + c.getString("quiet_to", "7") + ":00" : ""));
         sPower.setText(Data.regionName(this) + " · " + (Data.group(this).length() > 0 ? Data.group(this) : "—"));
@@ -434,7 +438,7 @@ public class MainActivity extends Activity {
         android.graphics.Bitmap main = Data.mainBar(this, barW, barH + lab + 2, light, lab);
         cv.drawBitmap(main, pad, y, null);
         y += main.getHeight() + 20;
-        if (tmOk && !Data.rollingActive(this) && Data.cfg(this).getBoolean("show_tomorrow", true)) {
+        if (tmOk && !Data.rollingActive(this)) {
             y = drawText(cv, tp, "Завтра", pad, y + 30, 30, false, fg2, barW) + 14;
             android.graphics.Bitmap tb = Data.drawSlots(tm, Data.midnight(System.currentTimeMillis()), false, barW, (int) (12 * k), light, 0,
                     Data.widgetBarColors(this), null, 0, Data.tomorrowMask(this));

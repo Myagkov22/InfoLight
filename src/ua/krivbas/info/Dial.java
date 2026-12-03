@@ -15,8 +15,8 @@ import java.util.Calendar;
 public final class Dial {
     private Dial() {}
 
-    public static String style(Context c) { return Data.cfg(c).getString("dial_style", "A"); }
-    public static boolean solid(Context c) { return "solid".equals(Data.cfg(c).getString("dial_arcs", "seg")); }
+    public static String style(Context c) { return "D"; }          // з 6.3 — лише «Стрілка»
+    public static boolean solid(Context c) { return false; }
 
     static float ang(float hour) { return -90f + hour * 15f; }
 
