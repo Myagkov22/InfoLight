@@ -17,9 +17,9 @@ public final class Notif {
 
     public static final String CH_ALERT = "alerts_msg";
     public static final String CH_POWER = "power";
-    public static final String CH_SERVICE = "service";
+    public static final String CH_SERVICE = "bg_min";
 
-    public static final int ID_SERVICE = 1, ID_ALERT = 2, ID_POWER = 3, ID_SCHED = 4;
+    public static final int ID_SERVICE = 1, ID_ALERT = 2, ID_POWER = 3, ID_SCHED = 4, ID_SWITCH = 5;
 
     public static void ensureChannels(Context c) {
         if (Build.VERSION.SDK_INT < 26) return;
@@ -48,9 +48,13 @@ public final class Notif {
         }
         Object p = newChannel(chCls, CH_POWER, "Світло і графіки", 4);
         if (p != null) invoke(create, nm, p);
-        Object s = newChannel(chCls, CH_SERVICE, "Фоновий моніторинг", 2 /* IMPORTANCE_LOW */);
+        try { NotificationManager.class.getMethod("deleteNotificationChannel", String.class).invoke(nm, "service"); }
+        catch (Throwable ignored) { }
+        Object s = newChannel(chCls, CH_SERVICE, "Фонова робота (тихо)", 1 /* IMPORTANCE_MIN */);
         if (s != null) {
             call(chCls, s, "setShowBadge", new Class<?>[]{boolean.class}, false);
+            call(chCls, s, "setSound", new Class<?>[]{Uri.class, AudioAttributes.class}, null, null);
+            call(chCls, s, "enableVibration", new Class<?>[]{boolean.class}, false);
             invoke(create, nm, s);
         }
     }
@@ -85,19 +89,21 @@ public final class Notif {
         return PendingIntent.getActivity(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | 0x04000000 /* IMMUTABLE */);
     }
 
+    /** Постійне тихе сповіщення фонової служби (без заголовка, не звучить, не оновлюється щохвилини). */
     public static Notification service(Context c, String text) {
-        return builder(c, CH_SERVICE)
+        Notification.Builder b = builder(c, CH_SERVICE)
                 .setSmallIcon(R.drawable.ic_stat_bolt)
-                .setContentTitle("InfoLight працює")
                 .setContentText(text)
                 .setOngoing(true)
+                .setShowWhen(false)
+                .setOnlyAlertOnce(true)
                 .setPriority(Notification.PRIORITY_MIN)
-                .setContentIntent(openApp(c))
-                .build();
+                .setContentIntent(openApp(c));
+        return b.build();
     }
 
     public static void show(Context c, int id, String ch, String title, String text, boolean alarm) {
-        String key = id == ID_ALERT ? "n_alert" : id == ID_POWER ? "n_outage" : id == ID_SCHED ? "n_sched" : null;
+        String key = id == ID_ALERT ? "n_alert" : id == ID_POWER ? "n_outage" : id == ID_SCHED ? "n_sched" : id == ID_SWITCH ? "n_switch" : null;
         if (key != null && !Data.opt(c, key)) return;
         Notification.Builder b = builder(c, ch)
                 .setSmallIcon(R.drawable.ic_stat_bolt)

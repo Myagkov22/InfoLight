@@ -179,6 +179,7 @@ public class MainActivity extends Activity {
         LinearLayout n = section(l, "🔔", "Сповіщення"); sNotif = lastSummary;
         sw(n, "n_alert", "Тривога і відбій", false);
         sw(n, "n_outage", "За 30 хв до відключення", false);
+        sw(n, "n_switch", "Коли вмикають / вимикають світло", false);
         sw(n, "n_sched", "Зміна графіка", false);
         LinearLayout nr = row(n);
         nr.addView(btn("Звук тривоги", new View.OnClickListener() { public void onClick(View v) { openAlertChannel(); }}), weight());
@@ -409,8 +410,8 @@ public class MainActivity extends Activity {
         for (String k : new String[]{"show_alert", "show_power", "show_bar", "show_tomorrow", "show_updated"}) if (c.getBoolean(k, true)) shown++;
         sWidgets.setText(W_THEME_N[Math.max(0, idx(W_THEMES, Data.theme(this)))] + " · " + shown + " з 5");
         int on = 0;
-        for (String k : new String[]{"n_alert", "n_outage", "n_sched"}) if (c.getBoolean(k, true)) on++;
-        sNotif.setText(on + " з 3 увімкнено");
+        for (String k : new String[]{"n_alert", "n_outage", "n_switch", "n_sched"}) if (c.getBoolean(k, true)) on++;
+        sNotif.setText(on + " з 4 увімкнено");
         sPower.setText(Data.regionName(this) + " · " + (Data.group(this).length() > 0 ? Data.group(this) : "—"));
         boolean tok = Data.token(this).length() > 0;
         sAlert.setText(Data.alertWhere(this, true) + (tok ? "" : " · без токена"));

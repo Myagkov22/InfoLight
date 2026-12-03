@@ -251,11 +251,15 @@ public class MonitorService extends Service {
         android.app.PendingIntent wpi = android.app.PendingIntent.getBroadcast(this, 8, wi,
                 android.app.PendingIntent.FLAG_UPDATE_CURRENT | 0x04000000);
         long nowMs = System.currentTimeMillis();
-        long warnAt = Math.max(pw.nextOffAt - 30 * 60000L, nowMs + 5000);
         boolean warned = Data.st(this).getLong("warned_off", 0) == pw.nextOffAt;
-        if (pw.nextOffAt - nowMs >= 60000L && pw.now != '2' && !warned && Data.opt(this, "n_outage")) {
-            try { am0.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, warnAt, wpi); }
-            catch (Throwable t) { am0.set(android.app.AlarmManager.RTC_WAKEUP, warnAt, wpi); }
+        long at = Long.MAX_VALUE;
+        if (pw.nextOffAt - nowMs >= 60000L && pw.now != '2' && !warned && Data.opt(this, "n_outage"))
+            at = Math.max(pw.nextOffAt - 30 * 60000L, nowMs + 5000);
+        if (pw.nextChangeAt > nowMs && Data.opt(this, "n_switch"))
+            at = Math.min(at, pw.nextChangeAt + 20000L);              // трохи після перемикання
+        if (at != Long.MAX_VALUE) {
+            try { am0.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, wpi); }
+            catch (Throwable t) { am0.set(android.app.AlarmManager.RTC_WAKEUP, at, wpi); }
         } else am0.cancel(wpi);
 
         Intent ti = new Intent(this, TickReceiver.class);
@@ -275,13 +279,28 @@ public class MonitorService extends Service {
 
     /** Попередження за 30 хв до відключення (з кешованого графіка, без інтернету). */
     void warnCheck() {
-        if (!Data.opt(this, "n_outage")) return;
         long now = System.currentTimeMillis();
         SharedPreferences st = Data.st(this);
         Data.Power p = Data.power(this);
-        if (p.nextOffAt <= 0 || p.now == '2') return;             // світла вже нема — попереджати нема про що
+
+        // 1) момент перемикання за графіком — лише коли настав очікуваний час зміни (не при правці графіка)
+        char prev = st.getString("pw_state", "0").charAt(0);
+        long expected = st.getLong("pw_next", 0);
+        if (Data.opt(this, "n_switch") && prev != '0' && p.now != '0' && p.now != prev
+                && expected > 0 && expected <= now + 60000L && now - expected < 15 * 60000L) {
+            if (p.now == '2')
+                Notif.show(this, Notif.ID_SWITCH, Notif.CH_POWER, "🕯 Відключення за графіком",
+                        "Світла нема" + (p.nextChangeAt > 0 ? " до " + Data.hm(p.nextChangeAt) : "") + " (група " + Data.group(this) + ").", false);
+            else
+                Notif.show(this, Notif.ID_SWITCH, Notif.CH_POWER, "💡 Світло за графіком",
+                        "Увімкнення о " + Data.hm(expected) + (p.nextOffAt > 0 ? ". Наступне відкл. " + Dial.range(p.nextOffAt, p.nextOffEnd) : "") + ".", false);
+        }
+        st.edit().putString("pw_state", String.valueOf(p.now)).putLong("pw_next", p.nextChangeAt).apply();
+
+        // 2) попередження за 30 хв
+        if (!Data.opt(this, "n_outage")) return;
+        if (p.nextOffAt <= 0 || p.now == '2') return;
         long left = p.nextOffAt - now;
-        // лише у вікні 31…1 хв до відключення; пізно помічене (сон) — не показуємо «через 0 хв»
         if (left < 60000L || left > 31 * 60000L) return;
         if (st.getLong("warned_off", 0) == p.nextOffAt) return;
         st.edit().putLong("warned_off", p.nextOffAt).apply();
@@ -292,7 +311,14 @@ public class MonitorService extends Service {
 
     /** Текст постійного сповіщення: якщо сповіщення про тривогу вимкнені — без тривоги, лише світло. */
     String serviceText() {
-        return Data.opt(this, "n_alert") ? Data.alertLine(this) + " · " + Data.powerShort(this) : Data.powerLine(this);
+        // без зворотного відліку — текст змінюється лише при перемиканні світла чи тривоги
+        Data.Power p = Data.power(this);
+        String pw = p.now == '1' ? "💡 Світло є" + (p.nextOffAt > 0 ? " · відкл. " + Data.hm(p.nextOffAt) : "")
+                : p.now == '2' ? "🕯 Світла нема" + (p.nextChangeAt > 0 ? " · до " + Data.hm(p.nextChangeAt) : "")
+                : "Графіка на зараз немає";
+        String a = Data.st(this).getString("alert", "");
+        if (Data.opt(this, "n_alert") && ("A".equals(a) || "P".equals(a))) return Data.alertShort(this) + " · " + pw;
+        return pw;
     }
 
     void updateWidgetsIfChanged() {
