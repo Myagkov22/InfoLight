@@ -87,7 +87,7 @@ public final class Notif {
 
     public static Notification service(Context c, String text) {
         return builder(c, CH_SERVICE)
-                .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
+                .setSmallIcon(R.drawable.ic_stat_bolt)
                 .setContentTitle("InfoLight працює")
                 .setContentText(text)
                 .setOngoing(true)
@@ -100,7 +100,7 @@ public final class Notif {
         String key = id == ID_ALERT ? "n_alert" : id == ID_POWER ? "n_outage" : id == ID_SCHED ? "n_sched" : null;
         if (key != null && !Data.opt(c, key)) return;
         Notification.Builder b = builder(c, ch)
-                .setSmallIcon(alarm ? android.R.drawable.stat_sys_warning : android.R.drawable.ic_lock_idle_low_battery)
+                .setSmallIcon(R.drawable.ic_stat_bolt)
                 .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))

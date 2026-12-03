@@ -669,6 +669,7 @@ public class MainActivity extends Activity {
                 Data.cfg(MainActivity.this).edit().putBoolean(key, on).apply();
                 Data.loadLabelMode(MainActivity.this);
                 if (widget) applyWidgets(); else refreshSummaries();
+                if (key.startsWith("n_")) MonitorService.start(MainActivity.this, true);
             }
         });
         l.addView(s);

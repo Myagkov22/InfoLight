@@ -108,7 +108,7 @@ public class MonitorService extends Service {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        startForeground(Notif.ID_SERVICE, Notif.service(this, Data.alertLine(this)));
+        startForeground(Notif.ID_SERVICE, Notif.service(this, serviceText()));
         String act = intent == null ? null : intent.getAction();
         if (ACTION_WARN.equals(act)) {
             if (tickWl != null) tickWl.acquire(20000);
@@ -290,6 +290,11 @@ public class MonitorService extends Service {
                 "З " + Data.hm(p.nextOffAt) + end + " (група " + Data.group(this) + ").", false);
     }
 
+    /** Текст постійного сповіщення: якщо сповіщення про тривогу вимкнені — без тривоги, лише світло. */
+    String serviceText() {
+        return Data.opt(this, "n_alert") ? Data.alertLine(this) + " · " + Data.powerShort(this) : Data.powerLine(this);
+    }
+
     void updateWidgetsIfChanged() {
         // --- Віджети і сповіщення сервісу — лише коли щось змінилося ---
         String sig = widgetSig();
@@ -297,7 +302,7 @@ public class MonitorService extends Service {
             lastWidgetSig = sig;
             Widgets.updateAll(this);
         }
-        String nt = Data.alertLine(this);
+        String nt = serviceText();
         if (!nt.equals(lastNotifText)) {
             lastNotifText = nt;
             try {
