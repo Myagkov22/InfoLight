@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
     private final List<TextView> chevrons = new ArrayList<TextView>();
 
     static final String[] W_THEMES = {"pixel", "dark", "light", "clear", "amoled", "navy", "graphite", "forest"};
-    static final String[] W_THEME_N = {"Pixel", "Темна", "Світла", "Прозора", "AMOLED", "Синя", "Графіт", "Ліс"};
+    static final String[] W_THEME_N = {"Стандартна", "Темна", "Світла", "Прозора", "AMOLED", "Синя", "Графіт", "Ліс"};
 
     @Override protected void onCreate(Bundle b) {
         String appTheme = Data.cfg(this).getString("app_theme", "pixel");
@@ -239,7 +239,7 @@ public class MainActivity extends Activity {
 
         // 7 Оформлення
         LinearLayout lk = section(l, "🖌", "Оформлення застосунку"); sLook = lastSummary;
-        chips(lk, new String[]{"Pixel", "Темна", "AMOLED", "Світла"}, new String[]{"pixel", "dark", "amoled", "light"}, "app_theme", "pixel",
+        chips(lk, new String[]{"Стандартна", "Темна", "AMOLED", "Світла"}, new String[]{"pixel", "dark", "amoled", "light"}, "app_theme", "pixel",
                 new Runnable() { public void run() { recreate(); }});
 
         TextView foot = tv("svitlo.live · ДТЕК", 11, false, cSub);
@@ -375,7 +375,7 @@ public class MainActivity extends Activity {
         boolean ib = ignoringBattery();
         sBg.setText((ib ? "✅ " : "⚠ ") + "кожні 30 хв");
         String at = c.getString("app_theme", "pixel");
-        sLook.setText("pixel".equals(at) ? "Pixel (кольори шпалер)" : "light".equals(at) ? "Світла" : "amoled".equals(at) ? "AMOLED" : "Темна");
+        sLook.setText("pixel".equals(at) ? "Стандартна (кольори шпалер)" : "light".equals(at) ? "Світла" : "amoled".equals(at) ? "AMOLED" : "Темна");
         tvBattery.setText(ib ? "✅ Роботу у фоні дозволено" : "⚠ Оптимізація батареї увімкнена");
         btnBatt.setVisibility(ib ? View.GONE : View.VISIBLE);   // кнопка лише коли ще не дозволено
     }

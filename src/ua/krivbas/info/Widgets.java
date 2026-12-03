@@ -20,6 +20,7 @@ public final class Widgets {
         update(c, m, InfoWidget.class, FULL);
         update(c, m, StripWidget.class, STRIP);
         update(c, m, DialWidget.class, DIAL);
+        MiniWidget.updateAll(c);
     }
 
     static void update(Context c, AppWidgetManager m, Class<?> cls, int kind) {
