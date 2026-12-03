@@ -81,5 +81,16 @@
         android:adjustViewBounds="true"
         android:scaleType="fitXY"
         android:visibility="gone" />
+
+    <TextView android:id="@+id/tv_emerg"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="1dp"
+        android:textColor="#EF6C00"
+        android:textSize="10sp"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:visibility="gone"
+        android:text="⚠ Екстрені відключення — графік може не діяти" />
     </LinearLayout>
 </FrameLayout>

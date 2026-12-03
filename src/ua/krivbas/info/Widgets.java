@@ -91,12 +91,11 @@ public final class Widgets {
 
         boolean sA = false, sP = Data.opt(c, "show_power");
 
-        // Плашка «Екстрені відключення» (місце колишньої плашки тривоги)
+        // «Екстрені відключення» — помаранчевий підпис під графіком (як у застосунку); плашка вгорі не потрібна
         boolean em = Data.emergency(c);
         sA = em;
-        vis(v, R.id.tv_alert, em);
-        v.setInt(R.id.tv_alert, "setBackgroundResource", R.drawable.bg_red);
-        v.setTextColor(R.id.tv_alert, Color.WHITE);
+        vis(v, R.id.tv_alert, false);
+        vis(v, R.id.tv_emerg, em);
         vis(v, R.id.tv_power, sP);
         int bulb = Data.bulbRes(c);
         vis(v, R.id.iv_bulb, sP && bulb != 0);
@@ -154,7 +153,7 @@ public final class Widgets {
             if (mh > 0) hDp = mh;
         }
         int used = 20 + 22 + 6;                // відступи + рядок світла
-        if (sA) used += 26;
+        if (sA) used += 15;   // рядок «Екстрені відключення»
         if (sU) used += 14;
         if (sT) used += 27;                   // «завтра» + тонка смуга
         int availDp = Math.max(26, Math.min(160, hDp - used - 6));
@@ -206,7 +205,7 @@ public final class Widgets {
             if (mw > 0) wDp = mw;
             if (mh > 0) hDp = mh;
         }
-        int availDp = Math.max(34, hDp - 12 - 19 - 3);   // відступи + рядок тексту + проміжок
+        int availDp = Math.max(34, hDp - 12 - 19 - 3 - (Data.emergency(c) ? 14 : 0));   // відступи + рядок тексту (+ «екстрені») + проміжок
         int labDp = 13;
         int barDp = Math.max(10, Math.min(Data.barHeight(c), availDp - labDp - 6));   // висота з налаштувань
         int wPx = Math.min(1080, (int) ((wDp - 16) * d));
