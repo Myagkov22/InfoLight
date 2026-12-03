@@ -337,7 +337,10 @@ public class MainActivity extends Activity {
         // Помилки
         StringBuilder err = new StringBuilder();
         String ae = st.getString("alert_err", ""), se = st.getString("sched_err", "");
-                if (se.length() > 0) err.append("⚠ Графік: ").append(se).append('\n');
+                // помилку показуємо лише коли збереженого графіка на сьогодні нема або він старший за 6 год
+        long upd = st.getLong("sched_updated", 0);
+        boolean cacheOk = Data.power(this).now != '0' && System.currentTimeMillis() - upd < 6 * 3600000L;
+        if (se.length() > 0 && !cacheOk) err.append("⚠ Графік: ").append(se).append('\n');
         tvErr.setText(err.toString().trim());
         tvErr.setVisibility(err.length() > 0 ? View.VISIBLE : View.GONE);
 

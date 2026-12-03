@@ -138,6 +138,17 @@ public final class Data {
             int n = 0;
             for (java.security.cert.Certificate crt : cf.generateCertificates(in)) ks.setCertificateEntry("root" + (n++), crt);
             in.close();
+            // сертифікати, встановлені на телефоні користувачем (AdGuard, антивірус, VPN, робочий профіль) —
+            // з targetSdk 24+ Android їм за замовчуванням не довіряє, а браузер довіряє
+            try {
+                java.security.KeyStore user = java.security.KeyStore.getInstance("AndroidCAStore");
+                user.load(null, null);
+                java.util.Enumeration<String> al = user.aliases();
+                while (al.hasMoreElements()) {
+                    String an = al.nextElement();
+                    if (an.startsWith("user:")) ks.setCertificateEntry(an, user.getCertificate(an));
+                }
+            } catch (Throwable ignored) { }
             javax.net.ssl.TrustManagerFactory ownF = javax.net.ssl.TrustManagerFactory.getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
             ownF.init(ks);
             final javax.net.ssl.X509TrustManager own = (javax.net.ssl.X509TrustManager) ownF.getTrustManagers()[0];
