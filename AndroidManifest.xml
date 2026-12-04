@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="ua.krivbas.info"
-    android:versionCode="52"
-    android:versionName="6.5">
+    android:versionCode="53"
+    android:versionName="7.0">
 
-    <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="28" />
+    <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="36" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -13,6 +13,9 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- точні будильники: Android 12 (31–32) — SCHEDULE_EXACT_ALARM, Android 13+ — USE_EXACT_ALARM (видається при встановленні) -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
     <application
         android:label="@string/app_name"
@@ -22,7 +25,8 @@
         <activity android:name=".MainActivity"
             android:label="@string/app_name"
             android:theme="@android:style/Theme.Material.NoActionBar"
-            android:launchMode="singleTop">
+            android:launchMode="singleTop"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -33,14 +37,14 @@
         <provider android:name=".ShareProvider" android:authorities="ua.krivbas.info.share"
             android:exported="false" android:grantUriPermissions="true" />
 
-        <receiver android:name=".BootReceiver">
+        <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
 
-        <receiver android:name=".InfoWidget" android:label="@string/widget_name">
+        <receiver android:name=".InfoWidget" android:exported="true" android:label="@string/widget_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -48,21 +52,21 @@
                 android:resource="@xml/widget_info" />
         </receiver>
 
-        <receiver android:name=".StripWidget" android:label="@string/widget_strip_name">
+        <receiver android:name=".StripWidget" android:exported="true" android:label="@string/widget_strip_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider"
                 android:resource="@xml/widget_strip_info" />
         </receiver>
-        <receiver android:name=".DialWidget" android:label="@string/widget_dial_name">
+        <receiver android:name=".DialWidget" android:exported="true" android:label="@string/widget_dial_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider"
                 android:resource="@xml/widget_dial_info" />
         </receiver>
-        <receiver android:name=".MiniWidget" android:label="@string/widget_mini_name">
+        <receiver android:name=".MiniWidget" android:exported="true" android:label="@string/widget_mini_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

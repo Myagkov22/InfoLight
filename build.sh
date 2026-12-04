@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 SDK=/usr/lib/android-sdk/platforms/android-23/android.jar
 rm -rf build && mkdir -p build/gen build/classes build/dex
 
-aapt package -f -m -J build/gen -M AndroidManifest.xml -S res -I "$SDK" -F build/res.apk
+aapt package -f -m -0 arsc -J build/gen -M AndroidManifest.xml -S res -I "$SDK" -F build/res.apk
 javac -source 8 -target 8 -encoding UTF-8 -Xlint:-options -bootclasspath "$SDK" \
   -d build/classes $(find src build/gen -name '*.java')
 dalvik-exchange --dex --min-sdk-version=23 --output=build/dex/classes.dex build/classes

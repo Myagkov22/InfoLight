@@ -98,7 +98,13 @@ public class MainActivity extends Activity {
         dp = (int) getResources().getDisplayMetrics().density;
         getWindow().setStatusBarColor(cBg);
         getWindow().setNavigationBarColor(cBg);
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(cBg));   // Android 15+: малюємо під системними панелями
         if (lightApp) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        if (android.os.Build.VERSION.SDK_INT >= 30) try {   // Android 11+: світлі/темні значки системних панелей
+            Object ic = getWindow().getClass().getMethod("getInsetsController").invoke(getWindow());
+            int light = lightApp ? (8 | 16) : 0;   // APPEARANCE_LIGHT_STATUS_BARS | APPEARANCE_LIGHT_NAVIGATION_BARS
+            ic.getClass().getMethod("setSystemBarsAppearance", int.class, int.class).invoke(ic, light, 8 | 16);
+        } catch (Throwable ignored) { }
         Notif.ensureChannels(this);
         final SharedPreferences cfg = Data.cfg(this);
 
@@ -232,8 +238,21 @@ public class MainActivity extends Activity {
         });
 
 
+        // Android 15+ (edge-to-edge): відступи під рядок стану і панель навігації
+        final int pl = sv.getPaddingLeft(), pt = sv.getPaddingTop(), pr = sv.getPaddingRight(), pb = sv.getPaddingBottom();
+        sv.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets in) {
+                v.setPadding(pl + in.getSystemWindowInsetLeft(), pt + in.getSystemWindowInsetTop(),
+                        pr + in.getSystemWindowInsetRight(), pb + in.getSystemWindowInsetBottom());
+                return in;
+            }
+        });
         setContentView(sv);
         loading = false;
+        // Android 13+: дозвіл на сповіщення
+        if (android.os.Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 33);
         MonitorService.start(this, true);
         if (!ignoringBattery() && !Data.cfg(this).getBoolean("asked_batt", false)) {
             Data.cfg(this).edit().putBoolean("asked_batt", true).apply();
