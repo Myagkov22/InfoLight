@@ -79,6 +79,14 @@ public final class Dial {
         long now = System.currentTimeMillis();
         Calendar cal = Calendar.getInstance();
         float nowH = cal.get(Calendar.HOUR_OF_DAY) + cal.get(Calendar.MINUTE) / 60f;
+        // «Ковзне» коло: якщо є графік на завтра, то години, що минули більш ніж 2 год тому,
+        // замінюються завтрашніми (той самий час доби). Межа зсувається щогодини.
+        String ringS = today;
+        int seam = -1;
+        if (tm != null && today != null && today.length() == 48 && tm.length() == 48) {
+            int b = Math.max(0, cal.get(Calendar.HOUR_OF_DAY) - 2) * 2;
+            if (b > 0) { ringS = tm.substring(0, b) + today.substring(b); seam = b; }
+        }
 
         float r, rw;
         if ("B".equals(st)) { r = S * 0.30f; rw = S * 0.055f; }
@@ -86,7 +94,14 @@ public final class Dial {
         else if ("D".equals(st)) { r = S * 0.31f; rw = S * 0.045f; }
         else { r = S * 0.36f; rw = S * 0.07f; }
 
-        ring(cv, cx, cy, r, rw, today, col, solid);
+        ring(cv, cx, cy, r, rw, ringS, col, solid);
+        if (seam > 0) {   // шов між завтра і сьогодні — тонкий проміжок кольору фону
+            double ts = Math.toRadians(ang(seam / 2f));
+            Paint sp = new Paint(Paint.ANTI_ALIAS_FLAG);
+            sp.setColor(col[0]); sp.setStrokeWidth(S * 0.016f);
+            float a1 = r - rw * 0.7f, a2 = r + rw * 0.7f;
+            cv.drawLine(cx + (float) Math.cos(ts) * a1, cy + (float) Math.sin(ts) * a1, cx + (float) Math.cos(ts) * a2, cy + (float) Math.sin(ts) * a2, sp);
+        }
         if ("C".equals(st)) ring(cv, cx, cy, r - rw * 0.5f - S * 0.055f, S * 0.028f, tm != null ? tm : "", col, solid);
 
         // «зараз»
@@ -131,7 +146,7 @@ public final class Dial {
             text(cv, tp, "сьогодні " + (o1.length() > 0 ? o1.replace("без світла ", "") : "0 год"), cx, cy + S * 0.115f, S * 0.04f, col[2], null);
             text(cv, tp, tm != null ? "завтра " + hours(tm) : "завтра — ще немає", cx, cy + S * 0.165f, S * 0.04f, col[2], null);
         } else {   // D — годинник зі стрілкою
-            switchLabels(cv, cx, cy, r, rw, today, S, col);
+            switchLabels(cv, cx, cy, r, rw, ringS, S, col, seam);
             Paint tk = new Paint(Paint.ANTI_ALIAS_FLAG);
             tk.setColor(col[2]);
             for (int hh = 0; hh < 24; hh++) {
@@ -225,6 +240,11 @@ public final class Dial {
 
     /** Підписи моментів увімкнення/вимкнення по зовнішньому краю кільця. */
     static void switchLabels(Canvas cv, float cx, float cy, float r, float rw, String s, float S, int[] col) {
+        switchLabels(cv, cx, cy, r, rw, s, S, col, -1);
+    }
+
+    /** seam — індекс шва «завтра|сьогодні»: там перемикання немає; при шві 0:00 — справжня північ. */
+    static void switchLabels(Canvas cv, float cx, float cy, float r, float rw, String s, float S, int[] col, int seam) {
         if (s == null || s.length() != 48) return;
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setTextAlign(Paint.Align.CENTER);
@@ -234,8 +254,9 @@ public final class Dial {
         tk.setColor(col[2]);
         tk.setStrokeWidth(S * 0.006f);
         double lastT = -10;
-        for (int i = 1; i < 48; i++) {
-            char a = s.charAt(i - 1), b = s.charAt(i);
+        for (int i = seam > 0 ? 0 : 1; i < 48; i++) {
+            if (i == seam) continue;
+            char a = s.charAt((i + 47) % 48), b = s.charAt(i);
             if (a == b || a == '0' || b == '0') continue;
             double t = Math.toRadians(ang(i / 2f));
             if (t - lastT < Math.toRadians(16)) continue;      // не накладати сусідні підписи

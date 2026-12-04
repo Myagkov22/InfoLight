@@ -886,8 +886,8 @@ public final class Data {
     public static String powerShort(Context c) {
         if (!st(c).getBoolean("group_found", true)) return "⚡ гр.?";
         Power w = power(c);
-        if (w.now == '1') return "💡 " + (w.nextChangeAt > 0 ? whenShort(c, w.nextChangeAt) : "є");
-        if (w.now == '2') return "🕯 " + (w.nextChangeAt > 0 ? whenShort(c, w.nextChangeAt) : "нема");
+        if (w.now == '1') return "💡 " + (w.nextChangeAt > 0 ? whenShort(c, w.nextChangeAt) : "Світло є");
+        if (w.now == '2') return "🕯 " + (w.nextChangeAt > 0 ? whenShort(c, w.nextChangeAt) : "Світла нема");
         return "⚡ —";
     }
 

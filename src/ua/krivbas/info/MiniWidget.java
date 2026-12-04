@@ -88,7 +88,7 @@ public class MiniWidget extends AppWidgetProvider {
                 small = p.now == '2' ? "увімкнення" : "вимкнення";
             }
         } else {
-            big = p.now == '2' ? "нема" : p.now == '1' ? "є" : "—";
+            big = p.now == '2' ? "Світла нема" : p.now == '1' ? "Світло є" : "—";
             small = p.now == '0' ? "немає графіка" : "до кінця доби";
         }
         Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
