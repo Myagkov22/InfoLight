@@ -16,7 +16,10 @@ public final class Dial {
     private Dial() {}
 
     public static String style(Context c) { return "D"; }          // з 6.3 — лише «Стрілка»
-    public static boolean solid(Context c) { return false; }
+    public static boolean solid(Context c) {   // з 7.4 — той самий «Вигляд», що й у смуги
+        String v = Data.cfg(c).getString("bar_style", "seg");
+        return "solid".equals(v) || "past".equals(v);
+    }
 
     static float ang(float hour) { return -90f + hour * 15f; }
 
@@ -220,8 +223,14 @@ public final class Dial {
                 int j = i;
                 while (j < 48 && (ok ? slots.charAt(j) : '0') == ch) j++;
                 p.setColor(ch == '1' ? col[3] : ch == '2' ? col[4] : col[5]);
-                float gap = (j - i) == 48 ? 0 : 1.6f;
-                cv.drawArc(o, ang(i / 2f) + gap / 2, (j - i) * 7.5f - gap, false, p);
+                if ((j - i) == 48) { cv.drawArc(o, ang(0), 360f, false, p); i = j; continue; }
+                // заокруглені кінці: зменшуємо дугу на кут, що відповідає півтовщині, і малюємо з ROUND
+                float capDeg = (float) Math.toDegrees(rw / 2f / r);
+                float gap = 2.2f;
+                float sweep = (j - i) * 7.5f - gap - 2 * capDeg;
+                p.setStrokeCap(Paint.Cap.ROUND);
+                if (sweep > 0.5f) cv.drawArc(o, ang(i / 2f) + gap / 2 + capDeg, sweep, false, p);
+                else { p.setStrokeCap(Paint.Cap.BUTT); cv.drawArc(o, ang(i / 2f) + gap / 2, (j - i) * 7.5f - gap, false, p); }
                 i = j;
             }
         }

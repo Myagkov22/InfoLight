@@ -162,7 +162,7 @@ public class MainActivity extends Activity {
         sub(bWidgets, "Смуга графіка");
         chips(bWidgets, new String[]{"Ковзна −2…+22 год", "Доба 0–24"}, new String[]{"roll", "day"}, "bar_mode", "roll",
                 new Runnable() { public void run() { applyWidgets(); }});
-        sub(bWidgets, "Вигляд смуги");
+        sub(bWidgets, "Вигляд смуги і кола");
         chips(bWidgets, new String[]{"Сегменти", "Суцільні блоки"}, new String[]{"seg", "solid"}, "bar_style", "seg",
                 new Runnable() { public void run() { Data.loadLabelMode(MainActivity.this); applyWidgets(); }});
         sub(bWidgets, "Підписи під смугою");
