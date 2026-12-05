@@ -301,13 +301,23 @@ public final class Data {
         return null;
     }
 
-    static final String URL_BACKUP = "https://raw.githubusercontent.com/Baskerville42/outage-data-ua/main/data/";
+    /** Резервні джерела (той самий формат), пробуються по черзі. Baskerville42/outage-data-ua переїхав у 12.2026. */
+    static final String[] URL_BACKUPS = {
+            "https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/",
+            "https://raw.githubusercontent.com/osinniy/outage-data-ua-clean/main/data/",
+    };
 
     /** Резервне джерело: години 1…24, значення yes / no / first (перші 30 хв без світла) / second / maybe… */
     static Sched fetchBackup(Context c) throws Exception {
         String file = backupFile(region(c));
         if (file == null) return null;
-        JSONObject root = new JSONObject(get(URL_BACKUP + file + ".json"));
+        JSONObject root = null;
+        Exception last = null;
+        for (String base : URL_BACKUPS) {
+            try { root = new JSONObject(get(base + file + ".json")); if (root.optJSONObject("fact") != null) break; root = null; }
+            catch (Exception ex) { last = ex; }
+        }
+        if (root == null) throw last != null ? last : new Exception("резервне джерело недоступне");
         JSONObject fact = root.getJSONObject("fact");
         JSONObject data = fact.getJSONObject("data");
         long t0 = fact.optLong("today", 0);
