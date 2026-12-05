@@ -162,10 +162,10 @@ public class MainActivity extends Activity {
         sub(bWidgets, "Смуга графіка");
         chips(bWidgets, new String[]{"Ковзна −2…+22 год", "Доба 0–24"}, new String[]{"roll", "day"}, "bar_mode", "roll",
                 new Runnable() { public void run() { applyWidgets(); }});
-        sub(bWidgets, "Підписи під смугою");
         sub(bWidgets, "Вигляд смуги");
-        chips(bWidgets, new String[]{"Сегменти", "Суцільні блоки", "Минуле тьмяне"}, new String[]{"seg", "solid", "past"}, "bar_style", "seg",
+        chips(bWidgets, new String[]{"Сегменти", "Суцільні блоки"}, new String[]{"seg", "solid"}, "bar_style", "seg",
                 new Runnable() { public void run() { Data.loadLabelMode(MainActivity.this); applyWidgets(); }});
+        sub(bWidgets, "Підписи під смугою");
         chips(bWidgets, new String[]{"Час увімк./вимк.", "Кожні 3 год"}, new String[]{"switch", "hours"}, "bar_labels", "switch",
                 new Runnable() { public void run() { Data.loadLabelMode(MainActivity.this); applyWidgets(); }});
         Switch durSw = sw(bWidgets, "bar_dur", "Тривалість світла/відключення на смузі", true);

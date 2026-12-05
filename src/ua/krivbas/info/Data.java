@@ -675,7 +675,7 @@ public final class Data {
     public static void loadLabelMode(Context c) {
         labelSwitches = !"hours".equals(cfg(c).getString("bar_labels", "switch"));
         showDurations = cfg(c).getBoolean("bar_dur", true);
-        barStyle = cfg(c).getString("bar_style", "seg");
+        barStyle = "solid".equals(cfg(c).getString("bar_style", "seg")) || "past".equals(cfg(c).getString("bar_style", "seg")) ? "solid" : "seg";   // «Минуле тьмяне» прибрано в 7.3
     }
 
     /** cols — {світло є, нема, невідомо, підписи, «зараз»} або null для стандартних кольорів. */
