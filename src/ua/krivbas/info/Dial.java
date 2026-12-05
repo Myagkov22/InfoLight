@@ -91,7 +91,7 @@ public final class Dial {
         float r, rw;
         if ("B".equals(st)) { r = S * 0.30f; rw = S * 0.055f; }
         else if ("C".equals(st)) { r = S * 0.375f; rw = S * 0.05f; }
-        else if ("D".equals(st)) { r = S * 0.31f; rw = S * 0.045f; }
+        else if ("D".equals(st)) { r = S * 0.355f; rw = S * 0.045f; }
         else { r = S * 0.36f; rw = S * 0.07f; }
 
         ring(cv, cx, cy, r, rw, ringS, col, solid);
@@ -248,8 +248,9 @@ public final class Dial {
         if (s == null || s.length() != 48) return;
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setTextAlign(Paint.Align.CENTER);
-        p.setTextSize(S * 0.045f);
+        p.setTextSize(S * 0.041f);
         p.setColor(col[1]);
+        float W0 = cx * 2, H0 = cy * 2;
         Paint tk = new Paint(Paint.ANTI_ALIAS_FLAG);
         tk.setColor(col[2]);
         tk.setStrokeWidth(S * 0.006f);
@@ -263,9 +264,15 @@ public final class Dial {
             lastT = t;
             float r1 = r + rw * 0.55f, r2 = r1 + S * 0.02f;
             cv.drawLine(cx + (float) Math.cos(t) * r1, cy + (float) Math.sin(t) * r1, cx + (float) Math.cos(t) * r2, cy + (float) Math.sin(t) * r2, tk);
-            float rl = r2 + S * 0.065f;
             String lab = (i / 2) + ":" + (i % 2 == 0 ? "00" : "30");
-            cv.drawText(lab, cx + (float) Math.cos(t) * rl, cy + (float) Math.sin(t) * rl + p.getTextSize() * 0.36f, p);
+            float tw = p.measureText(lab), th = p.getTextSize();
+            // відступ від кільця з урахуванням розміру підпису в цьому напрямку
+            float rl = r2 + S * 0.012f + Math.abs((float) Math.cos(t)) * tw / 2 + Math.abs((float) Math.sin(t)) * th * 0.5f;
+            float lx = cx + (float) Math.cos(t) * rl, ly = cy + (float) Math.sin(t) * rl;
+            float m = S * 0.02f;   // не виходити за край віджета
+            lx = Math.max(m + tw / 2, Math.min(W0 - m - tw / 2, lx));
+            ly = Math.max(m + th * 0.5f, Math.min(H0 - m - th * 0.5f, ly));
+            cv.drawText(lab, lx, ly + th * 0.36f, p);
         }
     }
 

@@ -669,10 +669,13 @@ public final class Data {
 
     /** Показувати тривалість блоків усередині смуги. */
     public static volatile boolean showDurations = true;
+    /** Вигляд смуги: seg — клітинки по пів години, solid — суцільні блоки, past — блоки, минуле приглушене. */
+    public static volatile String barStyle = "seg";
 
     public static void loadLabelMode(Context c) {
         labelSwitches = !"hours".equals(cfg(c).getString("bar_labels", "switch"));
         showDurations = cfg(c).getBoolean("bar_dur", true);
+        barStyle = cfg(c).getString("bar_style", "seg");
     }
 
     /** cols — {світло є, нема, невідомо, підписи, «зараз»} або null для стандартних кольорів. */
@@ -700,13 +703,40 @@ public final class Data {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         float cw = w / 48f;
         float r = Math.min(cw * 0.25f, 6f);
-        for (int i = 0; i < 48; i++) {
-            char ch = slots != null && slots.length() == 48 ? slots.charAt(i) : '0';
-            int on = cols != null ? cols[0] : Color.rgb(67, 160, 71);
-            int off = cols != null ? cols[1] : light ? Color.rgb(205, 205, 210) : Color.rgb(55, 55, 60);
-            int unk = cols != null ? cols[2] : light ? Color.rgb(235, 235, 238) : Color.rgb(110, 110, 110);
-            p.setColor(ch == '1' ? on : ch == '2' ? off : unk);
-            cv.drawRoundRect(new android.graphics.RectF(i * cw + 0.75f, 0, (i + 1) * cw - 0.75f, barH), r, r, p);
+        String bst = barStyle;
+        boolean blocks = "solid".equals(bst) || "past".equals(bst);
+        long nowMs = System.currentTimeMillis();
+        int on0c = cols != null ? cols[0] : Color.rgb(67, 160, 71);
+        int off0c = cols != null ? cols[1] : light ? Color.rgb(205, 205, 210) : Color.rgb(55, 55, 60);
+        int unk0c = cols != null ? cols[2] : light ? Color.rgb(235, 235, 238) : Color.rgb(110, 110, 110);
+        if (!blocks) {
+            for (int i = 0; i < 48; i++) {
+                char ch = slots != null && slots.length() == 48 ? slots.charAt(i) : '0';
+                p.setColor(ch == '1' ? on0c : ch == '2' ? off0c : unk0c);
+                cv.drawRoundRect(new android.graphics.RectF(i * cw + 0.75f, 0, (i + 1) * cw - 0.75f, barH), r, r, p);
+            }
+        } else {
+            float br = Math.min(barH * 0.3f, 14f);
+            for (int i = 0; i < 48; ) {
+                char ch = slots != null && slots.length() == 48 ? slots.charAt(i) : '0';
+                int j = i;
+                while (j < 48 && (slots != null && slots.length() == 48 ? slots.charAt(j) : '0') == ch) j++;
+                int bc = ch == '1' ? on0c : ch == '2' ? off0c : unk0c;
+                long bEnd = start + j * 1800000L, bStart = start + i * 1800000L;
+                boolean past = "past".equals(bst) && bEnd <= nowMs;
+                p.setColor(past ? Color.argb(105, Color.red(bc), Color.green(bc), Color.blue(bc)) : bc);
+                android.graphics.RectF rb = new android.graphics.RectF(i * cw + 1.5f, 0, j * cw - 1.5f, barH);
+                cv.drawRoundRect(rb, br, br, p);
+                if ("past".equals(bst) && bStart < nowMs && nowMs < bEnd) {   // пройдена частина поточного блоку — темніша
+                    float xn = (nowMs - start) / 1800000f * cw;
+                    cv.save();
+                    cv.clipRect(rb.left, 0, xn, barH);
+                    p.setColor(light ? Color.argb(70, 255, 255, 255) : Color.argb(90, 0, 0, 0));
+                    cv.drawRoundRect(rb, br, br, p);
+                    cv.restore();
+                }
+                i = j;
+            }
         }
         int txt = cols != null ? cols[3] : light ? Color.argb(170, 0, 0, 0) : Color.argb(170, 255, 255, 255);
         int acc = cols != null ? cols[4] : light ? Color.rgb(230, 120, 0) : Color.rgb(255, 202, 40);
@@ -775,7 +805,8 @@ public final class Data {
                     char ch = slots.charAt(i);
                     int j = i;
                     while (j < 48 && slots.charAt(j) == ch) j++;
-                    if (ch == '1' || ch == '2') {
+                    boolean pastBlock = "past".equals(bst) && start + j * 1800000L <= nowMs;   // у минулому — без підпису
+                    if ((ch == '1' || ch == '2') && !pastBlock) {
                         // межі блоку в повному графіку: до 00:00 зліва і до 24:00 (кінця відомих даних) справа
                         String cx0 = ctx != null ? ctx : slots;
                         int cOff = ctx != null ? ctxOff : 0;
