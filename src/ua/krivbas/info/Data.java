@@ -279,6 +279,14 @@ public final class Data {
             regList.append(cpu).append('=').append(r.optString("name_ua", cpu).replace(";", ",").replace("=", "-"));
             if (want.equals(cpu)) reg = r;
         }
+        // Регіон міг бути перейменований у джерелі (12.2026: dnipropetrovska-oblast → dnipro-dnem, той самий графік ДнЕМ)
+        if (reg == null) {
+            String alt = regionAlias(want);
+            for (int i = 0; alt != null && i < regions.length(); i++)
+                if (alt.equals(regions.getJSONObject(i).optString("cpu"))) reg = regions.getJSONObject(i);
+        }
+        // область лишається у списку вибору, навіть якщо джерело її прибрало
+        if (regList.indexOf("dnipropetrovska-oblast=") < 0) regList.append(";dnipropetrovska-oblast=Дніпропетровська область");
         st(c).edit().putString("regions_list", regList.toString()).apply();
         if (reg == null) throw new Exception("Регіон " + want + " не знайдено");
         JSONObject sched = reg.optJSONObject("schedule");
@@ -293,8 +301,15 @@ public final class Data {
     }
 
     /** Відповідність регіону основного джерела файлу резервного (github.com/Baskerville42/outage-data-ua). */
+    /** Нова назва регіону в основному джерелі (і навпаки). */
+    static String regionAlias(String cpu) {
+        if ("dnipropetrovska-oblast".equals(cpu)) return "dnipro-dnem";
+        if ("dnipro-dnem".equals(cpu)) return "dnipropetrovska-oblast";
+        return null;
+    }
+
     static String backupFile(String cpu) {
-        if ("dnipropetrovska-oblast".equals(cpu)) return "dnipro";
+        if ("dnipropetrovska-oblast".equals(cpu) || "dnipro-dnem".equals(cpu)) return "dnipro";
         if ("kiivska-oblast".equals(cpu) || "kyivska-oblast".equals(cpu)) return "kyiv-region";
         if ("odeska-oblast".equals(cpu)) return "odesa";
         if (cpu.startsWith("kyiv") || cpu.startsWith("kiev") || cpu.startsWith("kiiv")) return "kyiv";
