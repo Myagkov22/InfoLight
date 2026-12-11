@@ -658,8 +658,20 @@ public final class Data {
      */
     /** Кольори смуги для віджетів поточної теми (null — стандартні). */
     public static int[] widgetBarColors(Context c) {
-        return "pixel".equals(theme(c)) ? Pal.barColors(Pal.widget(c)) : null;
+        if ("pixel".equals(theme(c))) return Pal.barColors(Pal.widget(c));
+        int on = cfg(c).getInt("bar_c_on", 0), off = cfg(c).getInt("bar_c_off", 0);
+        if (on == 0 && off == 0) return null;               // кольори теми за замовчуванням
+        boolean light = "light".equals(theme(c));
+        if (on == 0) on = Color.rgb(67, 160, 71);
+        if (off == 0) off = light ? Color.rgb(205, 205, 210) : Color.rgb(55, 55, 60);
+        return new int[]{on, off, light ? Color.rgb(235, 235, 238) : Color.rgb(110, 110, 110),
+                light ? Color.argb(170, 0, 0, 0) : Color.argb(170, 255, 255, 255),
+                light ? Color.rgb(230, 120, 0) : Color.rgb(255, 202, 40)};
     }
+
+    /** Свої кольори смуги (лише для тем, крім «Стандартна»): 0 — колір теми. */
+    public static int customOn(Context c) { return "pixel".equals(theme(c)) ? 0 : cfg(c).getInt("bar_c_on", 0); }
+    public static int customOff(Context c) { return "pixel".equals(theme(c)) ? 0 : cfg(c).getInt("bar_c_off", 0); }
 
     public static Bitmap mainBar(Context c, int w, int h, boolean light, int labelPx) {
         int[] cols = widgetBarColors(c);

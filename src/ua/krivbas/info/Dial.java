@@ -44,6 +44,8 @@ public final class Dial {
         int on = Color.rgb(67, 160, 71);
         int off = light ? Color.rgb(205, 205, 210) : Color.rgb(70, 70, 76);
         int unk = light ? Color.rgb(235, 235, 238) : Color.rgb(110, 110, 110);
+        if (Data.customOn(c) != 0) on = Data.customOn(c);     // свої кольори смуги
+        if (Data.customOff(c) != 0) off = Data.customOff(c);
         return new int[]{bg, fg, fg2, on, off, unk, light ? Color.rgb(230, 81, 0) : Color.rgb(255, 179, 0)};
     }
 

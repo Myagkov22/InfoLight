@@ -27,6 +27,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.Switch;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -51,6 +52,106 @@ public class MainActivity extends Activity {
     private LinearLayout bWidgets;
     // поля
     private FrameLayout pvFull;
+    private TextView colorRow;
+    private LinearLayout colorBox;
+    private final View[] colorSw = new View[2];
+
+    static final int[] PALETTE = {
+            0xFFFFFFFF, 0xFFD2D2D6, 0xFF8E8E93, 0xFF4A4A50, 0xFF2F3B4A, 0xFF1C1C1E,
+            0xFF5CC56A, 0xFF2E7D32, 0xFFFFC83D, 0xFFF08C2B, 0xFFD9534F, 0xFFB71C1C,
+            0xFF5AB4F0, 0xFF3D8BFD, 0xFF3CC3B0, 0xFF7A4B78, 0xFFC56CF0, 0xFFFF7AA8};
+
+    /** Рядок «назва … [плашка кольору]»; натискання відкриває вибір кольору. */
+    View colorLine(LinearLayout parent, final String name, final String key) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        r.setPadding(0, 8 * dp, 0, 8 * dp);
+        TextView t = tv(name, 15, false, cText);
+        r.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        View sq = new View(this);
+        r.addView(sq, new LinearLayout.LayoutParams(40 * dp, 26 * dp));
+        r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { pickColor(name, key); }});
+        parent.addView(r);
+        return sq;
+    }
+
+    int currentColor(String key) {
+        int v = Data.cfg(this).getInt(key, 0);
+        if (v != 0) return v;
+        int[] d = Dial.colors(this);   // колір теми за замовчуванням
+        return "bar_c_on".equals(key) ? d[3] : d[4];
+    }
+
+    void updateColorRow() {
+        if (colorRow == null) return;
+        boolean show = !"pixel".equals(Data.theme(this));
+        colorRow.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (!show) colorBox.setVisibility(View.GONE);
+        String[] keys = {"bar_c_on", "bar_c_off"};
+        for (int i = 0; i < 2; i++) {
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setCornerRadius(7 * dp);
+            g.setColor(currentColor(keys[i]));
+            g.setStroke(Math.max(1, dp / 2), cLine);
+            colorSw[i].setBackground(g);
+        }
+    }
+
+    /** Діалог вибору кольору: 18 готових + повзунок відтінку. */
+    void pickColor(String name, final String key) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(20 * dp, 12 * dp, 20 * dp, 4 * dp);
+        android.widget.GridLayout grid = new android.widget.GridLayout(this);
+        grid.setColumnCount(6);
+        final android.app.AlertDialog[] dlg = new android.app.AlertDialog[1];
+        int cell = 40 * dp, m = 5 * dp;
+        for (final int col : PALETTE) {
+            View c = new View(this);
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            g.setColor(col);
+            g.setStroke(Math.max(1, dp), col == currentColor(key) ? cAccent : cLine);
+            c.setBackground(g);
+            android.widget.GridLayout.LayoutParams lp = new android.widget.GridLayout.LayoutParams();
+            lp.width = cell; lp.height = cell; lp.setMargins(m, m, m, m);
+            c.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                setColor(key, col);
+                if (dlg[0] != null) dlg[0].dismiss();
+            }});
+            grid.addView(c, lp);
+        }
+        box.addView(grid);
+        box.addView(tv("Свій відтінок", 13, false, cSub));
+        final SeekBar hue = new SeekBar(this);
+        hue.setMax(360);
+        float[] hsv = new float[3];
+        Color.colorToHSV(currentColor(key), hsv);
+        hue.setProgress((int) hsv[0]);
+        final View prev = new View(this);
+        prev.setBackgroundColor(currentColor(key));
+        box.addView(hue);
+        box.addView(prev, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 24 * dp));
+        hue.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar s, int p, boolean u) {
+                if (!u) return;
+                int c = Color.HSVToColor(new float[]{p, 0.7f, "bar_c_on".equals(key) ? 0.85f : 0.45f});
+                prev.setBackgroundColor(c);
+                setColor(key, c);
+            }
+            public void onStartTrackingTouch(SeekBar s) { }
+            public void onStopTrackingTouch(SeekBar s) { }
+        });
+        dlg[0] = new android.app.AlertDialog.Builder(this).setTitle("Колір «" + name + "»").setView(box)
+                .setPositiveButton("Готово", null).show();
+    }
+
+    void setColor(String key, int col) {
+        Data.cfg(this).edit().putInt(key, col).apply();
+        updateColorRow();
+        applyWidgets();
+    }
     private TextView tvQuiet;
 
     /** Тихі години: спершу «з», потім «до». */
@@ -157,8 +258,32 @@ public class MainActivity extends Activity {
         sub(bWidgets, "Тема");
         chips(bWidgets, W_THEME_N, W_THEMES, "w_theme", "pixel", new Runnable() { public void run() {
             applyWidgets();
+            updateColorRow();
             if (!appTheme(MainActivity.this).equals(shownTheme)) recreate();   // застосунок — у темі віджетів
         }});
+        // «Кольори смуги» — згорнуто; лише для тем, крім «Стандартна»
+        colorRow = tv("Кольори смуги  ›", 15, false, cText);
+        colorRow.setPadding(0, 10 * dp, 0, 10 * dp);
+        bWidgets.addView(colorRow);
+        colorBox = new LinearLayout(this);
+        colorBox.setOrientation(LinearLayout.VERTICAL);
+        colorBox.setVisibility(View.GONE);
+        bWidgets.addView(colorBox);
+        colorSw[0] = colorLine(colorBox, "Світло є", "bar_c_on");
+        colorSw[1] = colorLine(colorBox, "Світла нема", "bar_c_off");
+        TextView reset = tv("Скинути як було", 14, false, cAccent);
+        reset.setPadding(0, 8 * dp, 0, 8 * dp);
+        reset.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            Data.cfg(MainActivity.this).edit().remove("bar_c_on").remove("bar_c_off").apply();
+            updateColorRow(); applyWidgets();
+        }});
+        colorBox.addView(reset);
+        colorRow.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            boolean open = colorBox.getVisibility() != View.VISIBLE;
+            colorBox.setVisibility(open ? View.VISIBLE : View.GONE);
+            colorRow.setText(open ? "Кольори смуги  ⌄" : "Кольори смуги  ›");
+        }});
+        updateColorRow();
         sub(bWidgets, "Смуга графіка");
         chips(bWidgets, new String[]{"Ковзна −2…+22 год", "Доба 0–24"}, new String[]{"roll", "day"}, "bar_mode", "roll",
                 new Runnable() { public void run() { applyWidgets(); }});
@@ -393,7 +518,7 @@ public class MainActivity extends Activity {
     android.graphics.Bitmap appBar(String slots, boolean now, int w) { return appBar(slots, now, w, null); }
 
     android.graphics.Bitmap appBar(String slots, boolean now, int w, String mask) {
-        int[] cols = null;
+        int[] cols = Data.widgetBarColors(this) != null && !"pixel".equals(Data.theme(this)) ? Data.widgetBarColors(this) : null;
         if ("pixel".equals(appTheme(this))) {
             cols = new int[]{cAccent, cLine, Pal.sys(this, lightApp ? "system_neutral2_100" : "system_neutral2_700", cLine),
                     Color.argb(190, Color.red(cText), Color.green(cText), Color.blue(cText)),
