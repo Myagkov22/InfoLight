@@ -99,7 +99,7 @@ public final class MonitorService {
         long step = minuteTicks(c) ? 60000L : 1800000L;
         return st.getString("today", "") + st.getString("tomorrow", "") + st.getString("date_today", "") + "|" + Data.group(c)
                 + st.getString("sched_err", "") + st.getString("sched_src", "") + "|"
-                + Pal.widget(c).bg + "|" + (now / step) + "|" + st.getLong("sched_updated", 0);
+                + Pal.widget(c).bg + "|" + (Data.todayMask(c) != null || Data.tomorrowMask(c) != null) + "|" + (now / step) + "|" + st.getLong("sched_updated", 0);
     }
 
     /** Чи потрібне щохвилинне оновлення віджетів (коло показує хвилини, або обрано відлік). */

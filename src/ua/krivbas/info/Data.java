@@ -414,7 +414,7 @@ public final class Data {
         boolean sameSrc = s.src.equals(p.getString("sched_src", "main"));
         boolean changed = sameGroup && sameDate && sameSrc && (todayChanged || tomorrowChanged);
         if (changed) {
-            // що саме змінилось — текст для сповіщення і підсвітка на смузі (12 год)
+            // що саме змінилось — текст для сповіщення і підсвітка на смузі (2 год)
             StringBuilder dt = new StringBuilder();
             String m1 = todayChanged ? diffMask(oldToday, today, nowIdx) : null;
             String m2 = tomorrowChanged ? diffMask(oldTomorrow, tomorrow, 0) : null;
@@ -474,10 +474,10 @@ public final class Data {
         if (rem.length() > 0) { if (sb.length() > 0) sb.append("; "); sb.append(day).append("прибрали ").append(rem); }
     }
 
-    /** Маска змін для дати (yyyy-MM-dd) — 12 годин після зміни графіка, інакше null. */
+    /** Маска змін для дати (yyyy-MM-dd) — 2 години після зміни графіка, інакше null. */
     public static String chgMask(Context c, String date) {
         SharedPreferences p = st(c);
-        if (date == null || date.length() == 0 || System.currentTimeMillis() - p.getLong("chg_at", 0) > 12 * 3600000L) return null;
+        if (date == null || date.length() == 0 || System.currentTimeMillis() - p.getLong("chg_at", 0) > 2 * 3600000L) return null;
         if (date.equals(p.getString("chg_d1", ""))) return p.getString("chg_m1", null);
         if (date.equals(p.getString("chg_d2", ""))) return p.getString("chg_m2", null);
         return null;
