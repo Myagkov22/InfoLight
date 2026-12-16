@@ -30,6 +30,11 @@ public final class Dial {
             Pal.W p = Pal.widget(c);
             return new int[]{p.bg, p.fg, p.fg2, p.on, p.off, p.unk, nowColor(p.now, p.on, p.light)};
         }
+        if ("soft".equals(th)) {
+            int on = Data.customOn(c) != 0 ? Data.customOn(c) : Soft.ON;
+            int off = Data.customOff(c) != 0 ? Data.customOff(c) : Soft.OFF;
+            return new int[]{Soft.BG, Soft.FG, Soft.FG2, on, off, Soft.UNK, Soft.ACC};
+        }
         boolean light = "light".equals(th);
         int bg;
         if (light) bg = Color.argb(242, 255, 255, 255);
@@ -71,9 +76,23 @@ public final class Dial {
 
         // фон
         String alert = Data.st(c).getString("alert", "?");
+        boolean soft = "soft".equals(Data.theme(c));
+        if (soft) {   // опуклий диск і вдавлений жолоб під кільцем
+            float dd = c.getResources().getDisplayMetrics().density;
+            android.graphics.Path disc = new android.graphics.Path();
+            disc.addCircle(cx, cy, S * 0.5f - 5 * dd, android.graphics.Path.Direction.CW);
+            Soft.raised(cv, disc, 4 * dd, 2 * dd, Soft.BG);
+            float rr0 = S * 0.355f, rw0 = S * 0.045f;
+            android.graphics.Path gr = new android.graphics.Path();
+            gr.setFillType(android.graphics.Path.FillType.EVEN_ODD);
+            gr.addCircle(cx, cy, rr0 + rw0 * 0.95f, android.graphics.Path.Direction.CW);
+            gr.addCircle(cx, cy, rr0 - rw0 * 0.95f, android.graphics.Path.Direction.CW);
+            Soft.inset(cv, gr, 2.5f * dd, 1.2f * dd, Soft.WELL);
+        } else {
         p.setColor(col[0]);
         float rad = Math.min(S * 0.22f, 28 * c.getResources().getDisplayMetrics().density);
         cv.drawRoundRect(new RectF(0, 0, w, h), rad, rad, p);
+        }
         // точка тривоги
         int dotC = "A".equals(alert) ? Color.rgb(229, 57, 53) : "P".equals(alert) ? Color.rgb(239, 108, 0)
                 : "N".equals(alert) ? Color.rgb(67, 160, 71) : Color.rgb(120, 120, 120);

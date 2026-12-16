@@ -37,7 +37,7 @@ import java.util.List;
 public class MainActivity extends Activity {
     // ---- палітра застосунку ----
     int cBg, cCard, cText, cSub, cAccent, cLine, cOnAccent;
-    boolean lightApp;
+    boolean lightApp, soft;
 
     private int dp;
     private boolean loading = true;
@@ -180,17 +180,18 @@ public class MainActivity extends Activity {
     /** Тема застосунку береться з теми віджетів: Стандартна / Світла / AMOLED, решта — темна. */
     static String appTheme(android.content.Context c) {
         String t = Data.theme(c);
-        return "pixel".equals(t) || "light".equals(t) || "amoled".equals(t) ? t : "dark";
+        return "pixel".equals(t) || "light".equals(t) || "amoled".equals(t) || "soft".equals(t) ? t : "dark";
     }
     private String shownTheme = "";
 
-    static final String[] W_THEMES = {"pixel", "dark", "light", "clear", "amoled", "navy", "graphite", "forest"};
-    static final String[] W_THEME_N = {"Стандартна", "Темна", "Світла", "Прозора", "AMOLED", "Синя", "Графіт", "Ліс"};
+    static final String[] W_THEMES = {"pixel", "soft", "dark", "light", "clear", "amoled", "navy", "graphite", "forest"};
+    static final String[] W_THEME_N = {"Стандартна", "Soft", "Темна", "Світла", "Прозора", "AMOLED", "Синя", "Графіт", "Ліс"};
 
     @Override protected void onCreate(Bundle b) {
         String appTheme = appTheme(this);
         boolean pixelApp = "pixel".equals(appTheme);
-        lightApp = pixelApp ? !Pal.night(this) : "light".equals(appTheme);
+        soft = "soft".equals(appTheme);
+        lightApp = pixelApp ? !Pal.night(this) : Data.lightTheme(appTheme);
         if (pixelApp) setTheme(lightApp ? android.R.style.Theme_DeviceDefault_Light_NoActionBar : android.R.style.Theme_DeviceDefault_NoActionBar);
         else setTheme(lightApp ? android.R.style.Theme_Material_Light_NoActionBar : android.R.style.Theme_Material_NoActionBar);
         super.onCreate(b);
@@ -228,6 +229,7 @@ public class MainActivity extends Activity {
         }});
         top.addView(refresh);
 
+        if (soft) buildSoftTop(l); else {
         // ---------- Плитки ----------
         LinearLayout r1 = row(l);
         tAlert = tile(r1); tAlert.setVisibility(View.GONE);
@@ -245,6 +247,7 @@ public class MainActivity extends Activity {
         gc.addView(tvTomorrowLbl);
         ivTomorrow = bar(); gc.addView(ivTomorrow);
         gc.addView(btn("📤 Поділитися графіком", new View.OnClickListener() { public void onClick(View v) { shareSchedule(); }}));
+        }
         tvErr = tv("", 12, false, Color.rgb(239, 108, 0));
         tvErr.setPadding(2 * dp, 6 * dp, 2 * dp, 0);
         l.addView(tvErr);
@@ -326,7 +329,7 @@ public class MainActivity extends Activity {
         sw(n, "n_outage", "За 30 хв до відключення", false);
         sw(n, "n_switch", "Коли вмикають / вимикають світло", false);
         sw(n, "n_sched", "Зміна графіка", false);
-        sw(n, "quiet", "Тихі години — сповіщення без звуку", false);
+        quietSw = sw(n, "quiet", "Тихі години — сповіщення без звуку", false);
         tvQuiet = tv("", 14, false, cAccent);
         tvQuiet.setPadding(0, 2 * dp, 0, 8 * dp);
         n.addView(tvQuiet);
@@ -407,6 +410,11 @@ public class MainActivity extends Activity {
                 cLine = Pal.sys(this, "system_accent2_700", Color.rgb(98, 62, 47));
                 cOnAccent = Pal.sys(this, "system_accent1_800", Color.rgb(90, 40, 20));
             }
+            return;
+        }
+        if ("soft".equals(t)) {
+            cBg = Soft.BG; cCard = Soft.BG; cText = Soft.FG; cSub = Soft.FG2; cAccent = Soft.ACC;
+            cLine = Soft.UNK; cOnAccent = Color.WHITE;
             return;
         }
         if ("light".equals(t)) {
@@ -500,6 +508,7 @@ public class MainActivity extends Activity {
 
         if (!st.getString("groups", "").equals(lastGroups)) fillGroups();
         if (!st.getString("regions_list", "").equals(lastRegions)) fillRegions();
+        if (soft) renderSoft(pw);
         refreshSummaries();
         renderPreviews();
     }
@@ -556,9 +565,10 @@ public class MainActivity extends Activity {
         String theme = Data.theme(this);
         boolean pixel = "pixel".equals(theme);
         Pal.W pw = pixel ? Pal.widget(this) : null;
-        boolean light = pixel ? pw.light : "light".equals(theme);
-        int fg = pixel ? pw.fg : light ? Color.rgb(32, 33, 36) : Color.WHITE;
-        int fg2 = pixel ? pw.fg2 : light ? Color.argb(140, 32, 33, 36) : Color.argb(150, 255, 255, 255);
+        boolean sft = "soft".equals(theme);
+        boolean light = pixel ? pw.light : Data.lightTheme(theme);
+        int fg = pixel ? pw.fg : sft ? Soft.FG : light ? Color.rgb(32, 33, 36) : Color.WHITE;
+        int fg2 = pixel ? pw.fg2 : sft ? Soft.FG2 : light ? Color.argb(140, 32, 33, 36) : Color.argb(150, 255, 255, 255);
         int W = 1080, pad = 48;
         int barW = W - 2 * pad;
         float k = barW / 300f;                                   // масштаб: смуга віджета ~300 dp
@@ -598,6 +608,7 @@ public class MainActivity extends Activity {
         android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(W, H, android.graphics.Bitmap.Config.ARGB_8888);
         android.graphics.Canvas bc = new android.graphics.Canvas(bm);
         if (pixel) bc.drawColor(pw.bg);
+        else if (sft) bc.drawColor(Soft.BG);
         else {
             bc.drawColor(light ? Color.WHITE : Color.rgb(24, 24, 28));     // підкладка під напівпрозорі теми
             android.graphics.drawable.Drawable bgd = getResources().getDrawable(Widgets.bgRes(theme));
@@ -754,6 +765,7 @@ public class MainActivity extends Activity {
         c.setOrientation(LinearLayout.VERTICAL);
         c.setPadding(14 * dp, 12 * dp, 14 * dp, 12 * dp);
         c.setBackground(round(cCard, 18));
+        softBg(c, false, 22);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = 8 * dp;
         parent.addView(c, lp);
@@ -765,6 +777,7 @@ public class MainActivity extends Activity {
         t.setOrientation(LinearLayout.VERTICAL);
         t.setPadding(14 * dp, 12 * dp, 12 * dp, 12 * dp);
         t.setBackground(round(cCard, 18));
+        softBg(t, false, 22);
         t.setMinimumHeight(74 * dp);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
         lp.setMargins(rowL.getChildCount() == 0 ? 0 : 4 * dp, 8 * dp, rowL.getChildCount() == 0 ? 4 * dp : 0, 0);
@@ -777,6 +790,7 @@ public class MainActivity extends Activity {
         final LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setBackground(round(cCard, 16));
+        softBg(c, false, 20);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = 6 * dp;
         parent.addView(c, lp);
@@ -866,6 +880,10 @@ public class MainActivity extends Activity {
             boolean on = sel.equals(c.getTag());
             GradientDrawable g = round(on ? cAccent : cCard, 16);
             if (!on) g.setStroke(dp, cLine);
+            if (soft) {
+                if (c.getTag(R.id.root) == null) { c.setTag(R.id.root, 1); c.setPadding(c.getPaddingLeft() + 4 * dp, c.getPaddingTop() + 4 * dp, c.getPaddingRight() + 4 * dp, c.getPaddingBottom() + 4 * dp); }
+                c.setBackground(on ? new android.graphics.drawable.InsetDrawable(round(cAccent, 16), 4 * dp) : new Soft.Bg(false, false, 16 * dp, 4 * dp, Soft.BG));
+            } else
             c.setBackground(g);
             c.setTextColor(on ? cOnAccent : cText);
         }
@@ -931,10 +949,12 @@ public class MainActivity extends Activity {
         b.setAllCaps(false);
         b.setTextColor(cText);
         b.setBackground(round(lightApp ? Color.rgb(232, 234, 238) : Color.rgb(44, 45, 50), 12));
+        if (soft) b.setBackground(new Soft.Bg(false, false, 16 * dp, 6 * dp, Soft.BG));
         b.setOnClickListener(cl);
         b.setMinHeight(44 * dp);
         b.setMinimumHeight(44 * dp);
         b.setPadding(12 * dp, 8 * dp, 12 * dp, 8 * dp);   // висота під текст — і з великим шрифтом системи
+        if (soft) { b.setPadding(18 * dp, 14 * dp, 18 * dp, 14 * dp); b.setMinHeight(56 * dp); b.setMinimumHeight(56 * dp); }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = 6 * dp;
         b.setLayoutParams(lp);
@@ -959,5 +979,214 @@ public class MainActivity extends Activity {
         iv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         iv.setPadding(0, 4 * dp, 0, 0);
         return iv;
+    }
+
+    // ---------- Тема «Soft» ----------
+    private Switch quietSw;
+    private TextView tvDate, tvTime, tvBadge, tvPct, tvRingCap;
+    private ImageView ivDial, ivCapsule, ivToggle, ivRing;
+    private String dialKey = "";
+
+    /** Опуклий (або вдавлений) фон із полем під тінь — лише в темі «Soft». */
+    void softBg(View v, boolean inset, int radiusDp) {
+        if (!soft) return;
+        int m = 7 * dp;
+        v.setBackground(new Soft.Bg(inset, false, radiusDp * dp, m, Soft.BG));
+        v.setPadding(v.getPaddingLeft() + m, v.getPaddingTop() + m, v.getPaddingRight() + m, v.getPaddingBottom() + m);
+    }
+
+    TextView roundBtn(String s, View.OnClickListener cl) {
+        TextView t = tv(s, 13, true, cText);
+        t.setGravity(Gravity.CENTER);
+        t.setBackground(new Soft.Bg(false, true, 0, 5 * dp, Soft.BG));
+        t.setOnClickListener(cl);
+        return t;
+    }
+
+    void buildSoftTop(LinearLayout l) {
+        // дата, час, черга, поділитися + «зараз»
+        LinearLayout hc = card(l);
+        LinearLayout hr = new LinearLayout(this);
+        hr.setOrientation(LinearLayout.HORIZONTAL);
+        hc.addView(hr);
+        LinearLayout dt = new LinearLayout(this);
+        dt.setOrientation(LinearLayout.VERTICAL);
+        tvDate = tv("", 30, true, cText); tvDate.setIncludeFontPadding(false);
+        tvTime = tv("", 30, true, cText); tvTime.setIncludeFontPadding(false);
+        dt.addView(tvDate); dt.addView(tvTime);
+        hr.addView(dt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView grp = roundBtn(Data.group(this).length() > 0 ? Data.group(this) : "—", new View.OnClickListener() { public void onClick(View v) { openOnly(2); }});
+        hr.addView(grp, new LinearLayout.LayoutParams(48 * dp, 48 * dp));
+        TextView sh = roundBtn("📤", new View.OnClickListener() { public void onClick(View v) { shareSchedule(); }});
+        hr.addView(sh, new LinearLayout.LayoutParams(48 * dp, 48 * dp));
+
+        LinearLayout pill = new LinearLayout(this);
+        pill.setOrientation(LinearLayout.HORIZONTAL);
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        pill.setPadding(10 * dp, 4 * dp, 4 * dp, 4 * dp);
+        softBg(pill, true, 26);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        plp.topMargin = 8 * dp;
+        hc.addView(pill, plp);
+        LinearLayout pt = new LinearLayout(this);
+        pt.setOrientation(LinearLayout.VERTICAL);
+        tPowerSub = tv("", 11, false, cSub);
+        pt.addView(tPowerSub);
+        LinearLayout st = new LinearLayout(this);
+        st.setOrientation(LinearLayout.HORIZONTAL);
+        st.setGravity(Gravity.CENTER_VERTICAL);
+        tPowerBig = tv("…", 18, true, cText);
+        st.addView(tPowerBig);
+        tvBadge = tv("", 11, true, Soft.ACC);
+        tvBadge.setPadding(7 * dp, 2 * dp, 7 * dp, 2 * dp);
+        tvBadge.setBackground(round(Color.rgb(243, 220, 207), 8));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        blp.leftMargin = 8 * dp;
+        st.addView(tvBadge, blp);
+        pt.addView(st);
+        pill.addView(pt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        pill.addView(roundBtn("🔔", new View.OnClickListener() { public void onClick(View v) { openOnly(1); }}),
+                new LinearLayout.LayoutParams(48 * dp, 48 * dp));
+
+        // коло
+        ivDial = new ImageView(this);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(250 * dp, 250 * dp);
+        dlp.gravity = Gravity.CENTER_HORIZONTAL;
+        dlp.topMargin = 10 * dp;
+        l.addView(ivDial, dlp);
+
+        // смуга у вдавленій картці
+        LinearLayout gc = new LinearLayout(this);
+        gc.setOrientation(LinearLayout.VERTICAL);
+        gc.setPadding(10 * dp, 6 * dp, 10 * dp, 8 * dp);
+        softBg(gc, true, 18);
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        glp.topMargin = 8 * dp;
+        l.addView(gc, glp);
+        gc.addView(tv("Сьогодні", 12, false, cSub));
+        ivToday = bar(); gc.addView(ivToday);
+        tvTomorrowLbl = tv("Завтра", 12, false, cSub);
+        tvTomorrowLbl.setPadding(0, 8 * dp, 0, 0);
+        gc.addView(tvTomorrowLbl);
+        ivTomorrow = bar(); gc.addView(ivTomorrow);
+
+        // відсоток | тихі години + відлік
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        l.addView(r);
+        LinearLayout pc = tile(r);
+        pc.setGravity(Gravity.CENTER_HORIZONTAL);
+        tvPct = tv("—", 22, true, cText);
+        pc.addView(tvPct);
+        TextView pcap = tv("зі світлом сьогодні", 11, false, cSub);
+        pcap.setGravity(Gravity.CENTER);
+        pc.addView(pcap);
+        ivCapsule = new ImageView(this);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(48 * dp, 96 * dp);
+        clp.topMargin = 8 * dp;
+        pc.addView(ivCapsule, clp);
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams colp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        colp.leftMargin = 4 * dp;
+        r.addView(col, colp);
+        LinearLayout qc = card(col);
+        qc.addView(tv("Тихі години", 13, true, cText));
+        tvQuietCap = tv("", 11, false, cSub);
+        qc.addView(tvQuietCap);
+        ivToggle = new ImageView(this);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(64 * dp, 32 * dp);
+        tlp.topMargin = 6 * dp;
+        qc.addView(ivToggle, tlp);
+        qc.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            boolean q = !Data.cfg(MainActivity.this).getBoolean("quiet", true);
+            Data.cfg(MainActivity.this).edit().putBoolean("quiet", q).apply();
+            if (quietSw != null) quietSw.setChecked(q);
+            render();
+        }});
+        LinearLayout rc = card(col);
+        rc.setOrientation(LinearLayout.HORIZONTAL);
+        rc.setGravity(Gravity.CENTER_VERTICAL);
+        ivRing = new ImageView(this);
+        rc.addView(ivRing, new LinearLayout.LayoutParams(56 * dp, 56 * dp));
+        tvRingCap = tv("", 11, false, cSub);
+        tvRingCap.setPadding(8 * dp, 0, 0, 0);
+        rc.addView(tvRingCap);
+
+        // для спільного коду render()
+        tAlert = new LinearLayout(this);
+        tAlertBig = tv("", 1, false, cText); tAlertSub = tv("", 1, false, cText);
+    }
+    private TextView tvQuietCap;
+
+    void renderSoft(Data.Power pw) {
+        long now = System.currentTimeMillis();
+        tvDate.setText(new java.text.SimpleDateFormat("dd.MM", java.util.Locale.US).format(now));
+        tvTime.setText(Data.hm(now));
+        tPowerBig.setText(pw.now == '1' ? "Світло є" : pw.now == '2' ? "Світла нема" : "Немає графіка");
+        String g = Data.group(this);
+        tPowerSub.setText("Зараз" + (g.length() > 0 ? " · черга " + g : ""));
+        String badge = pw.now == '0' ? "" : pw.nextChangeAt > 0 ? "до " + Data.hm(pw.nextChangeAt) : pw.now == '1' ? "без відключень" : "до кінця доби";
+        tvBadge.setText(badge);
+        tvBadge.setVisibility(badge.length() > 0 ? View.VISIBLE : View.GONE);
+
+        String today = InfoWidget.currentDaySlots(this);
+        int px = 250 * dp;
+        String key = Data.hm(now) + today + Data.tomorrowSlots(this) + Data.cfg(this).getAll().hashCode();
+        if (!key.equals(dialKey)) { dialKey = key; ivDial.setImageBitmap(Dial.render(this, px, px)); }
+
+        int on = 0, known = 0;
+        for (int i = 0; i < today.length(); i++) { char ch = today.charAt(i); if (ch == '1') on++; if (ch == '1' || ch == '2') known++; }
+        float frac = known > 0 ? on / (float) known : 0f;
+        tvPct.setText(known > 0 ? Math.round(frac * 100) + "%" : "—");
+        ivCapsule.setImageBitmap(capsule(48 * dp, 96 * dp, frac));
+
+        boolean q = Data.cfg(this).getBoolean("quiet", true);
+        tvQuietCap.setText(Data.cfg(this).getString("quiet_from", "23") + ":00–" + Data.cfg(this).getString("quiet_to", "7") + ":00");
+        ivToggle.setImageBitmap(toggle(64 * dp, 32 * dp, q));
+
+        int ringPx = 56 * dp;
+        android.graphics.Bitmap rb = android.graphics.Bitmap.createBitmap(ringPx, ringPx, android.graphics.Bitmap.Config.ARGB_8888);
+        int arc = pw.now == '2' ? Soft.OFF : Soft.ACC;
+        String big = pw.nextChangeAt > 0 ? Dial.hm(pw.nextChangeAt - now) : "—";
+        Soft.countdownRing(new android.graphics.Canvas(rb), ringPx / 2f, ringPx / 2f, ringPx * 0.4f, ringPx * 0.09f,
+                pw.now == '0' ? 0f : Soft.leftFrac(this, pw), arc, big, null, ringPx * 0.22f);
+        ivRing.setImageBitmap(rb);
+        tvRingCap.setText(pw.nextChangeAt <= 0 ? "змін\nнемає" : pw.now == '2' ? "до\nувімкнення" : "до\nвимкнення");
+    }
+
+    android.graphics.Bitmap capsule(int w, int h, float frac) {
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas cv = new android.graphics.Canvas(b);
+        android.graphics.RectF r = new android.graphics.RectF(2 * dp, 2 * dp, w - 2 * dp, h - 2 * dp);
+        Soft.inset(cv, Soft.rr(r, r.width() / 2), 3 * dp, 1.5f * dp, Soft.WELL);
+        float in = 5 * dp;
+        android.graphics.RectF f = new android.graphics.RectF(r.left + in, r.bottom - in - (r.height() - 2 * in) * frac, r.right - in, r.bottom - in);
+        if (frac > 0.02f) {
+            android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            p.setColor(Soft.ON);
+            float rad = Math.min(f.width() / 2, f.height() / 2);
+            cv.drawRoundRect(f, rad, rad, p);
+        }
+        return b;
+    }
+
+    android.graphics.Bitmap toggle(int w, int h, boolean on) {
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas cv = new android.graphics.Canvas(b);
+        android.graphics.RectF r = new android.graphics.RectF(1 * dp, 1 * dp, w - 1 * dp, h - 1 * dp);
+        Soft.inset(cv, Soft.rr(r, r.height() / 2), 2.5f * dp, 1.2f * dp, Soft.WELL);
+        float k = r.height() - 8 * dp;
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        if (on) {
+            p.setColor(Soft.ACC);
+            cv.drawRoundRect(new android.graphics.RectF(r.left + 4 * dp, r.top + 4 * dp, r.right - 4 * dp, r.bottom - 4 * dp), k / 2, k / 2, p);
+        }
+        float cx = on ? r.right - 4 * dp - k / 2 : r.left + 4 * dp + k / 2;
+        android.graphics.Path knob = new android.graphics.Path();
+        knob.addCircle(cx, r.centerY(), k / 2, android.graphics.Path.Direction.CW);
+        Soft.raised(cv, knob, 2 * dp, 1 * dp, Soft.BG);
+        return b;
     }
 }

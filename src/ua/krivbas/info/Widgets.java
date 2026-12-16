@@ -38,6 +38,7 @@ public final class Widgets {
         vis(v, R.id.iv_bar, show && fill);
         vis(v, R.id.iv_bar_fixed, show && !fill);
         if (!show) return;
+        boolean soft = Soft.on(c);
         if (fill) { v.setImageViewBitmap(R.id.iv_bar, fillBmp); return; }
         float d = c.getResources().getDisplayMetrics().density;
         int wDp = 300;
@@ -45,8 +46,8 @@ public final class Widgets {
         boolean thin = "thin".equals(size);
         int barDp = thin ? 10 : 18, labDp = thin ? 11 : 13;
         int wPx = Math.min(1080, (int) ((wDp - 18) * d));
-        v.setImageViewBitmap(R.id.iv_bar_fixed, Data.mainBar(c, wPx,
-                (int) ((barDp + labDp + 2) * d), light, (int) (labDp * d)));
+        android.graphics.Bitmap fb = Data.mainBar(c, wPx, (int) ((barDp + labDp + 2) * d), light, (int) (labDp * d));
+        v.setImageViewBitmap(R.id.iv_bar_fixed, soft ? Soft.well(c, fb) : fb);
     }
 
     static int bgRes(String theme) {
@@ -68,13 +69,14 @@ public final class Widgets {
         String theme = Data.theme(c);
         boolean pixel = "pixel".equals(theme);
         Pal.W pw = pixel ? Pal.widget(c) : null;
-        boolean light = pixel ? pw.light : "light".equals(theme);
-        int fg = pixel ? pw.fg : light ? Color.rgb(32, 33, 36) : Color.WHITE;
-        int fg2 = pixel ? pw.fg2 : light ? Color.argb(140, 32, 33, 36) : Color.argb(150, 255, 255, 255);
+        boolean soft = "soft".equals(theme);
+        boolean light = pixel ? pw.light : Data.lightTheme(theme);
+        int fg = pixel ? pw.fg : soft ? Soft.FG : light ? Color.rgb(32, 33, 36) : Color.WHITE;
+        int fg2 = pixel ? pw.fg2 : soft ? Soft.FG2 : light ? Color.argb(140, 32, 33, 36) : Color.argb(150, 255, 255, 255);
 
         int layout = kind == STRIP ? R.layout.widget_strip : R.layout.widget;
         RemoteViews v = new RemoteViews(c.getPackageName(), layout);
-        if (pixel) {
+        if (pixel || soft) {
             v.setInt(R.id.root, "setBackgroundResource", 0);
             vis(v, R.id.iv_bg, true);
             float d = c.getResources().getDisplayMetrics().density;
@@ -84,7 +86,8 @@ public final class Widgets {
                 if (opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) > 0) hDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
             }
             float rad = Math.min(28 * d, Math.min(wDp, hDp) * d / 2f);
-            v.setImageViewBitmap(R.id.iv_bg, Pal.roundBg(pw.bg, (int) (wDp * d), (int) (hDp * d), rad));
+            v.setImageViewBitmap(R.id.iv_bg, soft ? Soft.card(c, (int) (wDp * d), (int) (hDp * d), rad)
+                    : Pal.roundBg(pw.bg, (int) (wDp * d), (int) (hDp * d), rad));
         } else {
             vis(v, R.id.iv_bg, false);
             v.setInt(R.id.root, "setBackgroundResource", bgRes(theme));
@@ -155,6 +158,7 @@ public final class Widgets {
         int barDp = Math.max(10, Math.min(Data.barHeight(c), availDp - labDp - 2));   // висота з налаштувань
         int wPx = Math.min(1080, (int) ((wDp - 20) * d));
         android.graphics.Bitmap inner = Data.mainBar(c, wPx, (int) ((barDp + labDp + 2) * d), light, (int) (labDp * d));
+        if (Soft.on(c)) inner = Soft.well(c, inner);
         int outH = (int) (availDp * d);
         if (outH <= inner.getHeight()) return inner;
         android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(wPx, outH, android.graphics.Bitmap.Config.ARGB_8888);
@@ -204,6 +208,7 @@ public final class Widgets {
         int barDp = Math.max(10, Math.min(Data.barHeight(c), availDp - labDp - 6));   // висота з налаштувань — не змінюється
         int wPx = Math.min(1080, (int) ((wDp - 16) * d));
         android.graphics.Bitmap inner = Data.mainBar(c, wPx, (int) ((barDp + labDp + 2) * d), light, (int) (labDp * d));
+        if (Soft.on(c)) inner = Soft.well(c, inner);
         int outH = (int) (availDp * d);
         if (outH <= inner.getHeight()) return inner;
         android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(wPx, outH, android.graphics.Bitmap.Config.ARGB_8888);

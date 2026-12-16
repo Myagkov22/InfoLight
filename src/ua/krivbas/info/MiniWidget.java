@@ -62,13 +62,15 @@ public class MiniWidget extends AppWidgetProvider {
         int fg = std ? pw.fg : light ? Color.rgb(32, 33, 36) : Color.WHITE;
         int fg2 = std ? pw.fg2 : light ? Color.argb(140, 32, 33, 36) : Color.argb(150, 255, 255, 255);
         // фон як у інших віджетів
-        if (std) cv.drawBitmap(Pal.roundBg(pw.bg, S, S, S * 0.28f), 0, 0, null);
+        if ("soft".equals(theme)) { }
+        else if (std) cv.drawBitmap(Pal.roundBg(pw.bg, S, S, S * 0.28f), 0, 0, null);
         else {
             Drawable bg = c.getResources().getDrawable(Widgets.bgRes(theme));
             bg.setBounds(0, 0, S, S);
             bg.draw(cv);
         }
         Data.Power p = Data.power(c);
+        if ("soft".equals(theme)) return renderSoft(c, bm, cv, S, p);
         int bulb = Data.bulbRes(c);
         float iconS = S * 0.34f;
         if (bulb != 0) {
@@ -105,6 +107,32 @@ public class MiniWidget extends AppWidgetProvider {
         tp.setTextSize(ss);
         while (tp.measureText(small) > S * 0.86f && ss > 6) { ss -= 0.5f; tp.setTextSize(ss); }
         cv.drawText(small, S / 2f, S * 0.88f, tp);
+        return bm;
+    }
+
+    /** «Soft»: опуклий квадрат і кільце відліку. */
+    static Bitmap renderSoft(Context c, Bitmap bm, Canvas cv, int S, Data.Power p) {
+        float d = c.getResources().getDisplayMetrics().density;
+        float m = Math.min(5 * d, S * 0.07f);
+        android.graphics.Path sq = new android.graphics.Path();
+        sq.addRoundRect(new android.graphics.RectF(m, m, S - m, S - m), S * 0.26f, S * 0.26f, android.graphics.Path.Direction.CW);
+        Soft.raised(cv, sq, 3.5f * d, 1.8f * d, Soft.BG);
+        String big, small;
+        if (p.nextChangeAt > 0) {
+            if (Data.countdown(c)) {
+                long mm = Math.max(0, (p.nextChangeAt - System.currentTimeMillis() + 59999) / 60000);
+                big = mm >= 60 ? (mm / 60) + ":" + (mm % 60 < 10 ? "0" : "") + (mm % 60) : mm + " хв";
+                small = "до " + Data.hm(p.nextChangeAt);
+            } else {
+                big = Data.hm(p.nextChangeAt);
+                small = p.now == '2' ? "увімкнення" : "вимкнення";
+            }
+        } else {
+            big = p.now == '2' ? "нема" : p.now == '1' ? "є" : "—";
+            small = p.now == '0' ? "немає графіка" : "світло";
+        }
+        int arc = p.now == '2' ? (Data.customOff(c) != 0 ? Data.customOff(c) : Soft.OFF) : (Data.customOn(c) != 0 ? Data.customOn(c) : Soft.ACC);
+        Soft.countdownRing(cv, S / 2f, S / 2f, S * 0.31f, S * 0.06f, p.now == '0' ? 0f : Soft.leftFrac(c, p), arc, big, small, S * 0.17f);
         return bm;
     }
 }

@@ -109,6 +109,8 @@ public final class Data {
 
     public static boolean opt(Context c, String key) { return cfg(c).getBoolean(key, true); }
     public static String theme(Context c) { return cfg(c).getString("w_theme", "pixel"); }
+    /** Світла тема віджета (темний текст): «Світла» і «Soft». */
+    public static boolean lightTheme(String t) { return "light".equals(t) || "soft".equals(t); }
 
     /** Режим оновлення: eco (за замовчуванням), normal, fast. */
     public static String updMode(Context c) { return cfg(c).getString("upd_mode", "eco"); }
@@ -660,6 +662,13 @@ public final class Data {
     public static int[] widgetBarColors(Context c) {
         if ("pixel".equals(theme(c))) return Pal.barColors(Pal.widget(c));
         int on = cfg(c).getInt("bar_c_on", 0), off = cfg(c).getInt("bar_c_off", 0);
+        boolean soft = "soft".equals(theme(c));
+        if (soft) {
+            int[] k = Soft.barColors();
+            if (on != 0) k[0] = on;
+            if (off != 0) k[1] = off;
+            return k;
+        }
         if (on == 0 && off == 0) return null;               // кольори теми за замовчуванням
         boolean light = "light".equals(theme(c));
         if (on == 0) on = Color.rgb(67, 160, 71);
